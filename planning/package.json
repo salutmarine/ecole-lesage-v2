@@ -1,0 +1,43 @@
+{
+    "name": "lesage-planning",
+    "version": "1.0.0",
+    "private": true,
+    "scripts": {
+        "predev": "prisma generate && npm run build:node",
+        "dev": "node scripts/dev.mjs",
+        "build": "prisma generate && npm run typecheck && npm run build:node && vite build",
+        "start": "NODE_ENV=production node --env-file-if-exists=.env --env-file-if-exists=.env.local .node-build/server/index.js",
+        "db:push": "prisma db push",
+        "db:seed": "npm run build:node && node --env-file-if-exists=.env --env-file-if-exists=.env.local .node-build/prisma/seed.js",
+        "db:studio": "prisma studio",
+        "export:demo": "npm run build:node && node --env-file-if-exists=.env --env-file-if-exists=.env.local .node-build/scripts/export-static-demo.js",
+        "build:demo": "vite build --mode demo",
+        "typecheck": "tsc --noEmit",
+        "build:node": "tsc -p tsconfig.node.json"
+    },
+    "dependencies": {
+        "@pdf-lib/fontkit": "^1.1.1",
+        "@prisma/client": "^6.3.0",
+        "jose": "^5.9.6",
+        "nodemailer": "^10.3.1",
+        "pdf-lib": "^1.17.1",
+        "react": "^19.2.8",
+        "react-dom": "^19.2.8",
+        "sirv": "^3.0.2",
+        "zod": "^3.24.1"
+    },
+    "devDependencies": {
+        "@types/node": "^26.1.2",
+        "@types/nodemailer": "^8.0.2",
+        "@types/react": "^19.2.18",
+        "@types/react-dom": "^19.2.4",
+        "prisma": "^6.3.0",
+        "sass": "^1.107.1",
+        "typescript": "^5.9.3",
+        "vite": "^8.0.16"
+    },
+    "type": "module",
+    "engines": {
+        "node": "^20.19.0 || >=22.12.0"
+    }
+}
