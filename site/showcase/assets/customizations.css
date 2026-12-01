@@ -1,0 +1,376 @@
+@import url("./platform/contact-form.css");
+@import url("./platform/cta.css");
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/manrope-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
+    U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/manrope-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
+}
+.header-top > .lesage-wordmark {
+  grid-column: 2;
+  grid-row: 1;
+}
+.header-top > .header-actions {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+:root {
+  --planning-paper: #f6f6f6;
+  --planning-secondary-background: #eeeeee;
+  --planning-card-radius: 18px;
+  --planning-line: #e5e5e5;
+  --planning-muted: #888888;
+  --planning-ink: #242323;
+  --warm: var(--planning-paper);
+  --shop-paper: var(--planning-paper);
+  --editorial-paper: var(--planning-paper);
+}
+.shop-decision {
+  border-radius: var(--planning-card-radius);
+  background: var(--planning-paper);
+}
+.showcase-course-calendar {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: 40vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 55px 30px 30px;
+  border: 0;
+  border-left: 1px solid var(--planning-line);
+  border-radius: 0;
+  background: #fff;
+  color: var(--planning-ink);
+  font-family: "Manrope", sans-serif;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: -12px 0 40px #0000001a;
+}
+.showcase-course-calendar::backdrop {
+  background: #0006;
+}
+.showcase-calendar-heading {
+  margin-bottom: 24px;
+}
+.showcase-calendar-kicker {
+  display: block;
+  text-transform: uppercase;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  color: #cccccc;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+.showcase-calendar-subtitle {
+  color: var(--planning-muted);
+  line-height: 1.7;
+}
+.showcase-calendar-close {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+  width: 35px;
+  height: 35px;
+  display: flex;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 100%;
+  background: var(--planning-secondary-background);
+  color: #0a0a0a;
+  font: inherit;
+  font-size: 25px;
+  font-weight: 200;
+  line-height: 34px;
+  transition: transform 0.2s ease-out;
+}
+.showcase-calendar-close:hover {
+  transform: scale(1.02);
+}
+.showcase-course-calendar h2 {
+  font-size: 25px;
+  font-weight: 700;
+  margin: 10px 0 12px;
+}
+.showcase-course-calendar > p {
+  color: #6d6d6d;
+  line-height: 1.7;
+}
+.showcase-calendar-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0;
+}
+.showcase-calendar-nav h3 {
+  text-transform: capitalize;
+  font-size: 19px;
+  font-weight: 500;
+}
+.showcase-calendar-nav button {
+  border: 1px solid #dedbd6;
+  background: white;
+  min-width: 44px;
+  min-height: 44px;
+}
+.showcase-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.showcase-calendar-grid > span {
+  text-align: center;
+  padding: 8px 0;
+  font-size: 12px;
+  color: #6d6d6d;
+}
+.showcase-calendar-grid > button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 68px;
+  padding: 6px 2px;
+  background: var(--planning-paper);
+  border: 1px solid transparent;
+  border-radius: 4px;
+}
+.showcase-calendar-grid > button:disabled {
+  background: white;
+  color: #b1aea8;
+}
+.showcase-calendar-grid > button[aria-pressed="true"] {
+  background: #181818;
+  color: white;
+}
+.showcase-calendar-grid small {
+  font-size: 10px;
+}
+.showcase-calendar-sessions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.showcase-calendar-sessions li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px;
+  background: var(--planning-paper);
+}
+.showcase-calendar-sessions li > div {
+  display: grid;
+  gap: 6px;
+}
+.showcase-calendar-sessions span {
+  font-size: 12px;
+  color: #6d6d6d;
+}
+@media (max-width: 800px) {
+  .showcase-course-calendar {
+    width: 100vw;
+  }
+}
+@media (max-width: 600px) {
+  .showcase-course-calendar {
+    padding: 55px 16px 16px;
+  }
+  .showcase-calendar-grid {
+    gap: 2px;
+  }
+  .showcase-calendar-grid small {
+    font-size: 8px;
+  }
+  .showcase-calendar-sessions .shop-button {
+    width: 100%;
+    font-size: 10px;
+  }
+}
+
+/* Surtitles share the planning section_kicker typography. */
+:is([class$="-eyebrow"], [class*="-eyebrow "]) {
+  text-transform: uppercase !important;
+  font-size: 9px !important;
+  letter-spacing: 1.5px !important;
+  color: #6b6b68 !important;
+  font-weight: 600 !important;
+  margin-bottom: 7px !important;
+}
+
+.home-page :is(.home-hero,.home-school) .home-eyebrow {
+  color: #fff !important;
+}
+.home-page .home-featured-copy h3,
+.lesage-shop .home-featured-copy h3 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: normal;
+  min-height: 0;
+}
+.lesage-shop .shop-detail {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 5%;
+}
+.lesage-shop .shop-detail-copy { max-width: none; }
+.shop-course-overview { margin-top: 32px; }
+.shop-course-overview-section + .shop-course-overview-section { margin-top: 28px; }
+.shop-course-overview-section > h2 { font-family: Georgia, serif; font-size: 22px; font-weight: 400; margin: 0; }
+.shop-course-overview .shop-rich-content { max-width: none; padding: 0; margin-top: 20px; }
+.shop-course-description .shop-decision { margin: 0; }
+.shop-related.home-section { padding: 60px 0 0; }
+.shop-related .home-section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; margin-bottom: 38px; }
+.shop-related .home-section-heading h2 { font: 400 33px/1.28 Georgia, serif; margin: 0; }
+.lesage-shop .home-featured-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
+.lesage-shop .home-featured-course { min-width: 0; }
+.lesage-shop .home-featured-photo { display: block; overflow: hidden; aspect-ratio: 4/3; background: #f9f9f9; }
+.lesage-shop .home-featured-photo img { width: 100%; height: 100%; object-fit: cover; }
+.lesage-shop .home-featured-copy { padding-top: 24px; }
+.lesage-shop .home-featured-copy h3 { margin: 11px 0 13px; }
+.lesage-shop .home-featured-meta { font-size: 12px; color: #73736e; line-height: 1.7; }
+.lesage-shop .home-featured-meta span { margin: 0 7px; }
+.lesage-shop .home-featured-price { font-size: 18px; line-height: 1.5; margin-top: 9px; }
+.lesage-shop .home-featured-price span { font-size: 10px; color: #777; margin-left: 6px; }
+.lesage-shop .home-featured-copy > .home-link { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; padding: 15px 0; font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid #e3e1dc; width: 100%; margin-top: 15px; }
+.lesage-shop .home-featured-copy > .home-link svg { width: 26px; height: 18px; flex: none; }
+@media (max-width: 900px) {
+  .lesage-shop .shop-detail { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 700px) {
+  .lesage-shop .home-featured-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .shop-related .home-section-heading { flex-wrap: wrap; }
+}
+
+.lesage-shop .shop-detail-purchase { display: flex; align-items: center; flex-wrap: wrap; gap: 20px 28px; }
+.lesage-shop .shop-detail-purchase .shop-button { flex: 0 0 auto; width: auto; }
+.lesage-shop .shop-detail-purchase .showcase-calendar-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  width: auto;
+  min-height: 47px;
+  margin: 0;
+  padding: 15px 0;
+  border: 0;
+  border-bottom: 1px solid #a4a39e;
+  border-radius: 0;
+  background: transparent;
+  color: #181818;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: color .2s, border-color .2s;
+}
+.lesage-shop .showcase-calendar-open svg { width: 26px; height: 18px; flex: none; transition: transform .2s; }
+.lesage-shop .showcase-calendar-open:hover { border-bottom-color: #111; }
+.lesage-shop .showcase-calendar-open:hover svg { transform: translateX(4px); }
+
+.showcase-calendar-subtitle {
+  color: var(--planning-muted);
+  font-size: 11px;
+  font-weight: 200;
+}
+
+.editorial-heading h1,
+.lesage-shop .shop-intro h1,
+.lesage-shop .shop-page-heading h1 {
+  font-size: 45px;
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: normal;
+}
+.editorial-intro,
+.lesage-shop .shop-intro-text {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: #6b6b68;
+  max-width: 650px;
+  margin: 0 auto;
+}
+.editorial-intro { margin-top: 24px; }
+.editorial-button { display: inline-flex; align-items: center; gap: 32px; }
+.editorial-button svg { width: 26px; height: 18px; flex: none; transition: transform .2s; }
+.editorial-button:hover svg { transform: translateX(4px); }
+@media (max-width: 900px) {
+  .editorial-intro, .lesage-shop .shop-intro-text { max-width: 520px; }
+}
+@media (max-width: 600px) {
+  .editorial-intro, .lesage-shop .shop-intro-text { font-size: 11px; line-height: 1.65; max-width: 340px; }
+}
+
+/* Focus outlines disabled across the showcase and planning. */
+@layer focus-reset {
+  *:focus,
+  *:focus-visible {
+    outline: none !important;
+    outline-offset: 0 !important;
+  }
+}
+
+.lesage-shop .shop-cart-item h2 {
+  font-size: 18px;
+  font-weight: 700;
+}
+.shop-button.shop-button-dark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  border: 1px solid #000;
+  background: #000 !important;
+  color: #fff !important;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: background .2s, border-color .2s;
+}
+.shop-button.shop-button-dark svg {
+  width: 26px;
+  height: 18px;
+  flex: none;
+  transition: transform .2s;
+}
+.shop-button.shop-button-dark:hover {
+  background: #383838 !important;
+  border-color: #383838;
+}
+.shop-button.shop-button-dark:hover svg {
+  transform: translateX(4px);
+}
+
+.lesage-shop .shop-checkout-submit { width: auto; }
+
+.lesage-shop .shop-intro { padding-top: 72px; }
+
+@media (max-width: 700px) {
+  .lesage-shop .shop-product-grid:has(> .home-featured-course) { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+}

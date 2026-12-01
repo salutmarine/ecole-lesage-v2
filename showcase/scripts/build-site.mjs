@@ -5,10 +5,14 @@ import { fileURLToPath } from "node:url";
 
 const showcase = fileURLToPath(new URL("../", import.meta.url));
 const root = path.dirname(showcase.replace(/\/$/, ""));
+const publishClean = process.argv.includes("--publish-clean");
+const showcaseOnly = process.argv.includes("--showcase-only");
+if (publishClean && showcaseOnly)
+  throw Error("La publication depuis clean inclut la démo du planning.");
 const base = (process.env.PAGES_BASE_PATH ?? "/ecole-lesage-v2").replace(
   /\/$/,
   "",
-);
+) + (publishClean ? "/site" : "");
 const showcaseBase = `${base}/showcase`;
 const planningBase = `${base}/planning`;
 const output = path.join(showcase, ".site-build");
@@ -282,7 +286,7 @@ await writeFile(
 );
 await writeFile(path.join(output, ".nojekyll"), "");
 
-if (!process.argv.includes("--showcase-only")) {
+if (!showcaseOnly) {
   const build = spawnSync("npm", ["run", "build:demo"], {
     cwd: path.join(root, "planning"),
     stdio: "inherit",
@@ -297,5 +301,11 @@ if (!process.argv.includes("--showcase-only")) {
     path.join(output, "planning"),
     { recursive: true },
   );
+}
+if (publishClean) {
+  const published = path.join(root, "site");
+  await rm(published, { recursive: true, force: true });
+  await cp(output, published, { recursive: true });
+  await cp(path.join(output, "index.html"), path.join(root, "index.html"));
 }
 console.log(`Site complet statique : ${output}`);
