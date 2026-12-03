@@ -1,3 +1,4 @@
+import { bookingDeadlineMessage } from '../../lib/booking-deadline'
 import catalogue from '../../data/lesage/catalogue.json'
 import localDemo from '../../data/lesage/local-demo.json'
 import type { StudentNote } from '../../lib/student-notes'
@@ -340,10 +341,16 @@ export function validateSlot(state: State, entitlementId: string, slotId: string
     if (conflict) throw Error('Vous avez déjà une réservation à cet horaire.')
     return slot
 }
+export function bookingCancellationHours(state: State, booking: Booking) {
+    const entitlement = state.entitlements.find((item) => item.id === booking.entitlementId)
+    return state.courses?.find((course) => course.id === entitlement?.courseId)?.cancellationHours ??
+        booking.cancellationHours
+}
 export function mutateBooking(
     state: State,
     method: string,
     body: { id?: string; slotId?: string; entitlementId?: string; teacherId?: string | null },
+    adminOverride = false,
 ): Booking | { ok: boolean } {
     if (method === 'POST') {
         const slot = validateSlot(state, body.entitlementId ?? '', body.slotId ?? '')
@@ -359,13 +366,14 @@ export function mutateBooking(
             cancellationHours: slot.cancellationHours,
             attendance: 'UNMARKED',
         }
+        booking.cancellationHours = bookingCancellationHours(state, booking)
         state.bookings.push(booking)
         slot.reserved++
         return booking
     }
     const booking = state.bookings.find((b) => b.id === body.id)
     if (!booking || booking.status !== 'BOOKED') throw Error('Réservation introuvable ou déjà annulée.')
-    if (method === 'PATCH' && body.entitlementId) {
+    if (method === 'PATCH' && adminOverride && body.entitlementId) {
         const oldCredit = state.entitlements.find((item) => item.id === booking.entitlementId)!
         const credit = state.entitlements.find((item) => item.id === body.entitlementId)
         if (!credit || (credit.userId ?? 'student-demo') !== (oldCredit.userId ?? 'student-demo'))
@@ -413,8 +421,10 @@ export function mutateBooking(
         }
         return Object.assign(booking, { level: state.courses?.find((course) => course.id === credit.courseId)?.level })
     }
-    if (new Date(booking.date).getTime() - Date.now() < booking.cancellationHours * 3600000)
-        throw Error('Le délai de modification de 48 h est dépassé.')
+    if (!adminOverride) {
+        const message = bookingDeadlineMessage(Date.parse(booking.date), bookingCancellationHours(state, booking))
+        if (message) throw Error(message)
+    }
     const previous = state.slots.find((s) => s.id === booking.slotId)!
     if (method === 'DELETE') {
         booking.teacherId = null
@@ -435,5 +445,6 @@ export function mutateBooking(
         teacher: slot.teacher,
         attendance: 'UNMARKED',
     })
+    booking.cancellationHours = bookingCancellationHours(state, booking)
     return booking
 }

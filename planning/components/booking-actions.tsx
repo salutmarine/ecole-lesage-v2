@@ -1,3 +1,4 @@
+import { useConfirmation } from './confirmation-dialog'
 import { apiFetch } from '@/lib/client-api'
 import { formatCourseName } from '@/lib/course-name'
 import { useEffect, useId, useState } from 'react'
@@ -27,9 +28,10 @@ export default function BookingActions({
     onCancelled,
     onCancelRequest,
     onNotify,
-    canManage = true,
+    getBlockedMessage,
     showCancel = true,
     compact = false,
+    panelFooter = false,
     courseOptions,
     currentEntitlementId,
     currentSlotId,
@@ -48,10 +50,12 @@ export default function BookingActions({
     onCancelled?: () => void
     onCancelRequest?: () => void
     onNotify?: (message: string) => void
-    canManage?: boolean
+    getBlockedMessage?: () => string | undefined
     showCancel?: boolean
     compact?: boolean
+    panelFooter?: boolean
 }) {
+    const { askConfirmation, confirmationDialog } = useConfirmation()
     const canChangeCourse = !!courseOptions
     const fieldId = useId()
     const [entitlementId, setEntitlementId] = useState(currentEntitlementId ?? '')
@@ -61,6 +65,14 @@ export default function BookingActions({
     const [slotId, setSlotId] = useState('')
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
+    const [errorRevision, setErrorRevision] = useState(0)
+    function checkDeadline() {
+        const message = getBlockedMessage?.()
+        if (!message) return true
+        setError(message)
+        setErrorRevision((revision) => revision + 1)
+        return false
+    }
     useEffect(() => {
         if (!moving) return
         const controller = new AbortController()
@@ -96,9 +108,14 @@ export default function BookingActions({
         return () => controller.abort()
     }, [moving, bookingId, entitlementId, currentSlotId, canChangeCourse])
     async function change(method: 'PATCH' | 'DELETE') {
-        if (busy || !canManage || (method === 'PATCH' && (!slotId || loading))) return
-        if (method === 'DELETE' && !confirm('Annuler cette réservation ? La séance sera recréditée à l’étudiant.'))
-            return
+        if (busy || (method === 'PATCH' && (!slotId || loading)) || !checkDeadline()) return
+        if (method === 'DELETE') {
+            const confirmed = await askConfirmation(
+                'Annuler cette réservation ? La séance sera recréditée à l’étudiant.',
+                'Annuler la réservation',
+            )
+            if (!confirmed || !checkDeadline()) return
+        }
         onBusyChange(true)
         setError('')
         try {
@@ -129,15 +146,17 @@ export default function BookingActions({
         }
     }
     return (
-        <div className="spaced_actions">
+        <div className={panelFooter ? 'sidepanel_actions' : 'spaced_actions'}>
             {!moving && (
                 <div className="form_actions">
                     <button
                         type="button"
                         className={`btn${compact ? '' : ' btn-medium'} secondary`}
-                        disabled={busy || !canManage}
+                        disabled={busy}
                         aria-expanded={moving}
-                        onClick={() => setMoving((value) => !value)}
+                        onClick={() => {
+                            if (checkDeadline()) setMoving(true)
+                        }}
                     >
                         Modifier la réservation
                     </button>
@@ -145,8 +164,14 @@ export default function BookingActions({
                         <button
                             type="button"
                             className={`btn${compact ? '' : ' btn-medium'} danger`}
-                            disabled={busy || !canManage}
-                            onClick={() => (onCancelRequest ? onCancelRequest() : void change('DELETE'))}
+                            disabled={busy}
+                            onClick={() => {
+                                if (onCancelRequest) {
+                                    if (checkDeadline()) onCancelRequest()
+                                } else {
+                                    void change('DELETE')
+                                }
+                            }}
                         >
                             Annuler la réservation
                         </button>
@@ -235,7 +260,8 @@ export default function BookingActions({
                     </div>
                 </div>
             )}
-            {error && <Toast message={error} variant="error" />}
+            {error && <Toast key={errorRevision} message={error} variant="error" />}
+            {confirmationDialog}
         </div>
     )
 }

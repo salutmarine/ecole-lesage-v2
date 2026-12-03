@@ -14,7 +14,7 @@ export async function POST(req: Request) {
                 const include = {
                     course: true,
                     bookings: {
-                        include: { slot: true, course: true },
+                        include: { slot: true, course: true, teacher: { select: { firstName: true, lastName: true } } },
                         orderBy: { slot: { startsAt: 'desc' as const } },
                     },
                 }
@@ -82,6 +82,9 @@ export async function POST(req: Request) {
                     endsAt: b.slot.endsAt.toISOString(),
                     status: b.status,
                     attendance: b.attendance,
+                    teacher: b.teacher
+                        ? `${b.teacher.firstName} ${b.teacher.lastName.toLocaleUpperCase('fr-FR')}`
+                        : null,
                 })),
             },
             { status: data.action === 'add-course' ? 201 : 200 },

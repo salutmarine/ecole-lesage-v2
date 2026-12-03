@@ -8,12 +8,13 @@ export async function GET(req: Request) {
         db.user.findMany({
             where: { role: 'STUDENT' },
             include: {
+                _count: { select: { followUpNotes: true } },
                 bookings: { select: { createdAt: true }, orderBy: { createdAt: 'desc' }, take: 1 },
                 entitlements: {
                     include: {
                         course: true,
                         bookings: {
-                            include: { slot: true, course: true },
+                            include: { slot: true, course: true, teacher: { select: { firstName: true, lastName: true } } },
                             orderBy: { slot: { startsAt: 'desc' } },
                         },
                     },
@@ -52,6 +53,7 @@ export async function GET(req: Request) {
             lastName: s.lastName,
             phone: s.phone,
             language: s.language,
+            notesCount: s._count.followUpNotes,
             lastBookingAt: s.bookings[0]?.createdAt.toISOString() ?? null,
             entitlements: s.entitlements.map((e) => ({
                 id: e.id,
@@ -68,6 +70,9 @@ export async function GET(req: Request) {
                     endsAt: b.slot.endsAt.toISOString(),
                     status: b.status,
                     attendance: b.attendance,
+                    teacher: b.teacher
+                        ? `${b.teacher.firstName} ${b.teacher.lastName.toLocaleUpperCase('fr-FR')}`
+                        : null,
                 })),
                 remaining: e.totalSessions - e.bookings.filter((b) => b.status !== 'CANCELLED').length,
             })),

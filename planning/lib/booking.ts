@@ -96,6 +96,7 @@ export async function book(userId: string, entitlementId: string, slotId: string
             const { ent } = await validateBooking(tx, userId, entitlementId, slotId, undefined, adminOverride)
             return tx.booking.create({
                 data: { userId, entitlementId, courseId: ent.courseId, slotId },
+                include: { course: { select: { cancellationHours: true } } },
             })
         },
         { isolationLevel: 'Serializable', timeout: 10000 },

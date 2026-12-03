@@ -25,6 +25,7 @@ export type CalendarSlot = {
         courseProgress?: { sessionNumber: number; total: number }
         level?: CourseLevel
         bookingId: string
+        notesCount: number
         id: string
         name: string
         language?: string

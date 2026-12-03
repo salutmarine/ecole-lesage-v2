@@ -5,6 +5,7 @@ import { StudentNavigation, useStudentView } from '@/components/student-navigati
 import { courseLevels, type CourseLevel } from '@/lib/course-levels'
 import SidePanel from '@/components/side-panel'
 import Toast from '@/components/toast'
+import { bookingDeadlineMessage } from '@/lib/booking-deadline'
 import BookingActions, { type MovedBooking } from '@/components/booking-actions'
 import { CalendarSlot, MonthCalendar, dateLabel } from '@/components/month-calendar'
 import { availableEntitlement, reservationUnavailableReason } from '@/lib/student-availability'
@@ -59,8 +60,6 @@ function BookingPanel({
     onBusyChange: (busy: boolean) => void
 }) {
     const now = Date.now()
-    const canCancel = isUpcomingBooking(booking, now) &&
-        new Date(booking.date).getTime() - now >= booking.cancellationHours * 3600000
     return (
         <SidePanel titleId="booking-panel-title" busy={busy} onClose={onClose}>
             <span className="section_kicker">Ma réservation</span>
@@ -111,14 +110,16 @@ function BookingPanel({
                         {booking.cancellationHours > 1 ? 'heures' : 'heure'} avant la séance.
                     </p>
                     <BookingActions
+                        panelFooter
                         bookingId={booking.id}
                         busy={busy}
                         onBusyChange={onBusyChange}
                         onMoved={onMoved}
-                        canManage={canCancel}
+                        getBlockedMessage={() =>
+                            bookingDeadlineMessage(Date.parse(booking.date), booking.cancellationHours)
+                        }
                         onCancelRequest={onCancel}
                     />
-                    {!canCancel && <p className="muted">Le délai d’annulation est dépassé.</p>}
                 </>
             )}
         </SidePanel>
@@ -239,7 +240,7 @@ export default function StudentDashboard({
                     course: current.course,
                     date: selected.startsAt,
                     status: 'BOOKED',
-                    cancellationHours: selected.cancellationHours ?? 48,
+                    cancellationHours: data.cancellationHours ?? 48,
                 },
             ])
             setSelected(null)

@@ -3,6 +3,7 @@ import * as adminAvailableSlots from './api/admin/available-slots/route.js'
 import * as adminCourses from './api/admin/courses/route.js'
 import * as adminDashboard from './api/admin/dashboard/route.js'
 import * as adminEntitlements from './api/admin/entitlements/route.js'
+import * as adminInsights from './api/admin/insights/route.js'
 import * as adminSlots from './api/admin/slots/route.js'
 import * as adminStudentAttendance from './api/admin/students/attendance/route.js'
 import * as adminStudents from './api/admin/students/route.js'
@@ -29,6 +30,7 @@ export const routes = new Map<string, Partial<Record<string, Handler>>>([
     ['/api/admin/courses', adminCourses],
     ['/api/admin/dashboard', adminDashboard],
     ['/api/admin/entitlements', adminEntitlements],
+    ['/api/admin/insights', adminInsights],
     ['/api/admin/slots', adminSlots],
     ['/api/admin/students/attendance', adminStudentAttendance],
     ['/api/admin/students', adminStudents],

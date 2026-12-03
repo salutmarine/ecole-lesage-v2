@@ -196,7 +196,7 @@ export default function TeacherDashboard({ user }: { user: { id: string; firstNa
                         {!isMine && student.teacher && <span>Avec {student.teacher}</span>}
                     </div>
                 </div>
-                <StudentNotes bookingId={student.bookingId} studentName={student.name} />
+                <StudentNotes bookingId={student.bookingId} studentName={student.name} notesCount={student.notesCount} />
                 {(mayClaim || mayRelease) && (
                     <div className="spaced_actions">
                         <button

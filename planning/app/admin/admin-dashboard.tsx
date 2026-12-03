@@ -1,13 +1,17 @@
+import { useConfirmation } from '@/components/confirmation-dialog'
 import { apiFetch } from '@/lib/client-api'
 import { formatCourseName } from '@/lib/course-name'
 import DatePicker from '@/components/date-picker'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import SidePanel from '@/components/side-panel'
 import StudentNotes from '@/components/student-notes'
 import Toast, { ToastMessage } from '@/components/toast'
 import BookingActions, { type MovedBooking } from '@/components/booking-actions'
-import StudentCredits from './student-credits'
+import InsightsDashboard from './admin-insights'
+import StudentCredits, { type StudentEntitlement } from './student-credits'
 import StudentAttendance from './student-attendance'
+import StudentBooking from './student-booking'
+import StudentExport from './student-export'
 import StudentCourseActions from './student-course-actions'
 import { courseLevels, type CourseLevel } from '@/lib/course-levels'
 import { useRouter } from '@/lib/navigation'
@@ -26,17 +30,8 @@ type Student = {
     phone: string | null
     language: string
     lastBookingAt: string | null
-    entitlements: {
-        id: string
-        courseId: string
-        course: string
-        total: number
-        bookings: { id: string; course: string; startsAt: string; endsAt: string; status: string; attendance: string }[]
-        remaining: number
-        status: string
-        purchaseDate: string
-        expiresAt: string
-    }[]
+    notesCount: number
+    entitlements: StudentEntitlement[]
 }
 type Course = {
     id: string
@@ -66,7 +61,7 @@ type Teacher = {
         courses: { id: string; name: string; level: CourseLevel }[]
     }[]
 }
-function teacherSessionLabel(session: Teacher['assignedSessions'][number]) {
+function sessionTimeLabel(session: { startsAt: string; endsAt: string }) {
     const day = new Date(session.startsAt).toLocaleDateString('fr-FR', {
         weekday: 'long',
         day: 'numeric',
@@ -76,7 +71,27 @@ function teacherSessionLabel(session: Teacher['assignedSessions'][number]) {
     })
     const time = (value: string) =>
         new Date(value).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
-    return `${day.charAt(0).toUpperCase() + day.slice(1)} de ${time(session.startsAt)} à ${time(session.endsAt)} · ${session.studentCount} ${session.studentCount === 1 ? 'étudiant' : 'étudiants'}`
+    return `${day.charAt(0).toUpperCase() + day.slice(1)} de ${time(session.startsAt)} à ${time(session.endsAt)}`
+}
+function teacherSessionLabel(session: Teacher['assignedSessions'][number]) {
+    return `${sessionTimeLabel(session)} · ${session.studentCount} ${session.studentCount === 1 ? 'étudiant' : 'étudiants'}`
+}
+function SessionCourse({ name, level }: { name: string; level?: CourseLevel }) {
+    return (
+        <div className="slot_student_course_heading">
+            <span className="text_detail">
+                <svg className="planning-arrow" viewBox="0 0 28 18" fill="none" aria-hidden="true">
+                    <path d="M0 9h26M18 1l8 8-8 8" stroke="currentColor" strokeWidth="1" />
+                </svg>
+                {formatCourseName(name)}
+            </span>
+            {level && (
+                <span className="badge" data-level={level}>
+                    {courseLevels[level]}
+                </span>
+            )}
+        </div>
+    )
 }
 function TeacherSessionCourses({ session }: { session: Teacher['assignedSessions'][number] }) {
     return session.courses.length === 0 ? (
@@ -84,22 +99,12 @@ function TeacherSessionCourses({ session }: { session: Teacher['assignedSessions
     ) : (
         <>
             {session.courses.map((course) => (
-                <div key={course.id} className="slot_student_course_heading">
-                    <span className="text_detail">
-                        <svg className="planning-arrow" viewBox="0 0 28 18" fill="none" aria-hidden="true">
-                            <path d="M0 9h26M18 1l8 8-8 8" stroke="currentColor" strokeWidth="1" />
-                        </svg>
-                        {formatCourseName(course.name)}
-                    </span>
-                    <span className="badge" data-level={course.level}>
-                        {courseLevels[course.level]}
-                    </span>
-                </div>
+                <SessionCourse key={course.id} name={course.name} level={course.level} />
             ))}
         </>
     )
 }
-function DirectoryHeader({ titleId, title, count, total, itemLabel, addLabel, onAdd }: {
+function DirectoryHeader({ titleId, title, count, total, itemLabel, addLabel, onAdd, extraAction }: {
     titleId: string
     title: string
     count: number
@@ -107,6 +112,7 @@ function DirectoryHeader({ titleId, title, count, total, itemLabel, addLabel, on
     itemLabel: string
     addLabel: string
     onAdd: () => void
+    extraAction?: ReactNode
 }) {
     return (
         <header className="directory_header">
@@ -117,9 +123,12 @@ function DirectoryHeader({ titleId, title, count, total, itemLabel, addLabel, on
                     {count !== total && ` sur ${total}`}
                 </p>
             </div>
-            <button type="button" className="btn btn-medium btn_add" aria-haspopup="dialog" onClick={onAdd}>
-                {addLabel}
-            </button>
+            <div className="form_actions">
+                {extraAction}
+                <button type="button" className="btn btn-medium btn_add" aria-haspopup="dialog" onClick={onAdd}>
+                    {addLabel}
+                </button>
+            </div>
         </header>
     )
 }
@@ -136,7 +145,9 @@ const studentSortOptions = [
 function nextBooking(student: Student) {
     const now = Date.now()
     return student.entitlements
-        .flatMap((entitlement) => entitlement.bookings)
+        .flatMap((entitlement) =>
+            entitlement.bookings.map((booking) => ({ ...booking, courseId: entitlement.courseId })),
+        )
         .filter((booking) => booking.status === 'BOOKED' && new Date(booking.startsAt).getTime() > now)
         .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime())[0]
 }
@@ -152,6 +163,7 @@ export default function AdminDashboard({
     courses: Course[]
     teachers: Teacher[]
 }) {
+    const { askConfirmation, confirmationDialog } = useConfirmation()
     const [planningCourseId, setPlanningCourseId] = useState('')
     const [planningTeacherId, setPlanningTeacherId] = useState('')
     const normalizeSearch = (value: string) =>
@@ -174,6 +186,7 @@ export default function AdminDashboard({
     const [studentSortIndex, setStudentSortIndex] = useState(0)
     const studentSort = studentSortOptions[studentSortIndex]
     const [editingStudent, setEditingStudent] = useState(false)
+    const [studentCourseId, setStudentCourseId] = useState<string | null>(null)
     const [studentBusy, setStudentBusy] = useState(false)
     const [studentError, setStudentError] = useState('')
     const studentQuery = normalizeSearch(studentDirectoryQuery)
@@ -306,6 +319,7 @@ export default function AdminDashboard({
                                   email: choice.student.email,
                                   status: 'BOOKED',
                                   bookingId: data.id,
+                                  notesCount: choice.student.notesCount,
                                   entitlementId: choice.entitlement.id,
                                   course: choice.entitlement.course,
                                   level: courses.find((course) => course.id === choice.entitlement.courseId)?.level,
@@ -371,6 +385,24 @@ export default function AdminDashboard({
             setBusy(false)
         }
     }
+    function updateStudentEntitlement(entitlement: StudentEntitlement) {
+        setStudent((current) =>
+            current
+                ? {
+                      ...current,
+                      entitlements: current.entitlements.some(
+                          (e) => e.id === entitlement.id,
+                      )
+                          ? current.entitlements.map((e) =>
+                                e.id === entitlement.id ? entitlement : e,
+                            )
+                          : [entitlement, ...current.entitlements],
+                  }
+                : null,
+        )
+        router.refresh()
+        setRefresh((value) => value + 1)
+    }
     function updateIndividualBooking(id: string, moved?: MovedBooking) {
         setStudent((current) =>
             current
@@ -393,8 +425,9 @@ export default function AdminDashboard({
                                               startsAt: moved.date,
                                               endsAt: moved.endsAt,
                                               attendance: 'UNMARKED',
+                                              teacher: moved.teacherId ? moved.teacher : null,
                                           }
-                                        : { ...booking, status: 'CANCELLED' },
+                                        : { ...booking, status: 'CANCELLED', teacher: null },
                               ),
                           }
                       }),
@@ -430,14 +463,12 @@ export default function AdminDashboard({
         router.refresh()
     }
     async function deleteTeacher() {
-        if (
-            !selectedTeacher ||
-            teacherBusy ||
-            !confirm(
-                `Supprimer ${selectedTeacher.name} ? Ses cours et créneaux seront conservés sans professeur affecté.`,
-            )
+        if (!selectedTeacher || teacherBusy) return
+        const confirmed = await askConfirmation(
+            `Supprimer ${selectedTeacher.name} ? Ses cours et créneaux seront conservés sans professeur affecté.`,
+            'Supprimer',
         )
-            return
+        if (!confirmed) return
         setTeacherBusy(true)
         setTeacherError('')
         try {
@@ -460,14 +491,12 @@ export default function AdminDashboard({
         }
     }
     async function deleteStudent() {
-        if (
-            !student ||
-            studentBusy ||
-            !confirm(
-                `Supprimer ${student.firstName} ${student.lastName.toLocaleUpperCase('fr-FR')}, ses achats et tout son historique de réservations ? Cette suppression concerne uniquement le planning.`,
-            )
+        if (!student || studentBusy) return
+        const confirmed = await askConfirmation(
+            `Supprimer ${student.firstName} ${student.lastName.toLocaleUpperCase('fr-FR')}, ses achats et tout son historique de réservations ? Cette suppression concerne uniquement le planning.`,
+            'Supprimer',
         )
-            return
+        if (!confirmed) return
         setStudentBusy(true)
         setStudentError('')
         try {
@@ -489,14 +518,12 @@ export default function AdminDashboard({
         }
     }
     async function deleteCourse() {
-        if (
-            !editingCourse ||
-            courseBusy ||
-            !confirm(
-                `Supprimer définitivement le cours « ${formatCourseName(editingCourse.name)} », ses créneaux, les achats et toutes les réservations associés ? Cette action est irréversible.`,
-            )
+        if (!editingCourse || courseBusy) return
+        const confirmed = await askConfirmation(
+            `Supprimer définitivement le cours « ${formatCourseName(editingCourse.name)} », ses créneaux, les achats et toutes les réservations associés ? Cette action est irréversible.`,
+            'Supprimer',
         )
-            return
+        if (!confirmed) return
         setCourseBusy(true)
         setCourseError('')
         try {
@@ -518,14 +545,12 @@ export default function AdminDashboard({
         }
     }
     async function remove() {
-        if (
-            !selected ||
-            busy ||
-            !confirm(
-                'Supprimer cette séance et toutes ses réservations ? Les séances seront recréditées aux étudiants.',
-            )
+        if (!selected || busy) return
+        const confirmed = await askConfirmation(
+            'Supprimer cette séance et toutes ses réservations ? Les séances seront recréditées aux étudiants.',
+            'Supprimer',
         )
-            return
+        if (!confirmed) return
         setSlotError('')
         setBusy(true)
         try {
@@ -752,7 +777,7 @@ export default function AdminDashboard({
                         </nav>
                     </aside>
                 </div>
-                <div className="content content_surface" id="admin-content">
+                <div className={section === 'insights' ? 'content' : 'content content_surface'} id="admin-content">
                     {section === 'planning' && (
                         <div>
                             <div className="planning_schedule">
@@ -774,6 +799,7 @@ export default function AdminDashboard({
                             <AgendaExport />
                         </div>
                     )}
+                    {section === 'insights' && <InsightsDashboard />}
                     {section === 'students' && (
                         <section aria-labelledby="student-directory-title">
                             <DirectoryHeader
@@ -783,6 +809,7 @@ export default function AdminDashboard({
                                 total={students.length}
                                 itemLabel="étudiant"
                                 addLabel="Ajouter un étudiant"
+                                extraAction={<StudentExport students={students} />}
                                 onAdd={() => setAddingPerson('student')}
                             />
                             {students.length > 0 && (
@@ -1067,7 +1094,7 @@ export default function AdminDashboard({
                                                     : new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime(),
                                             )
                                         return (
-                                            <div key={period} className="profile_assignments">
+                                            <section key={period} className="teacher_profile_sessions">
                                                 <h3>{period === 'upcoming' ? 'Séances à venir' : 'Séances passées'}</h3>
                                                 {sessions.length === 0 ? (
                                                     <p className="muted">
@@ -1076,7 +1103,7 @@ export default function AdminDashboard({
                                                             : 'Aucune séance passée.'}
                                                     </p>
                                                 ) : (
-                                                    <ul className="profile_assigned_courses">
+                                                    <ul className="student_booking_history">
                                                         {sessions.map((session) => (
                                                             <li key={session.id}>
                                                                 <strong>{teacherSessionLabel(session)}</strong>
@@ -1085,28 +1112,29 @@ export default function AdminDashboard({
                                                         ))}
                                                     </ul>
                                                 )}
-                                            </div>
+                                            </section>
                                         )
                                     })}
                                 </>
                             )}
-                            <button
-                                type="button"
-                                className="btn btn-medium"
-                                disabled={teacherBusy}
-                                onClick={() => setEditingTeacher(true)}
-                            >
-                                Modifier le professeur
-                            </button>
-                            <hr className="subtle_rule" />
-                            <button
-                                type="button"
-                                className="btn btn-medium danger"
-                                disabled={teacherBusy}
-                                onClick={deleteTeacher}
-                            >
-                                Supprimer le professeur
-                            </button>
+                            <div className="form_actions sidepanel_actions">
+                                <button
+                                    type="button"
+                                    className="btn btn-medium"
+                                    disabled={teacherBusy}
+                                    onClick={() => setEditingTeacher(true)}
+                                >
+                                    Modifier le professeur
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-medium danger"
+                                    disabled={teacherBusy}
+                                    onClick={deleteTeacher}
+                                >
+                                    Supprimer le professeur
+                                </button>
+                            </div>
                         </>
                     )}
                     {teacherError && (
@@ -1117,7 +1145,14 @@ export default function AdminDashboard({
                 </SidePanel>
             )}
             {student && (
-                <SidePanel titleId="admin-student-title" busy={studentBusy} onClose={() => setStudent(null)}>
+                <SidePanel
+                    titleId="admin-student-title"
+                    busy={studentBusy}
+                    onClose={() => {
+                        setStudentCourseId(null)
+                        setStudent(null)
+                    }}
+                >
                     <span className="section_kicker">{editingStudent ? 'Modifier un étudiant' : 'Fiche étudiant'}</span>
                     <h2 id="admin-student-title">
                         {student.firstName} {student.lastName.toLocaleUpperCase('fr-FR')}
@@ -1156,29 +1191,37 @@ export default function AdminDashboard({
                         </div>
                     )}
                     <div className="admin_toast_region" role="status" aria-live="polite" aria-atomic="true">
-                        {toast && <ToastMessage key={toast.id} message={toast.message} />}
+                        {!studentCourseId && toast && <ToastMessage key={toast.id} message={toast.message} />}
                     </div>
                     {!editingStudent && (
-                        <StudentAttendance
-                            key={student.id}
-                            studentId={student.id}
-                            bookings={student.entitlements.flatMap((entitlement) => entitlement.bookings)}
-                        />
+                        <div className="profile_next_session">
+                            <span className="section_kicker">Prochaine séance réservée</span>
+                            {nextStudentSession ? (
+                                <>
+                                    <strong>{sessionTimeLabel(nextStudentSession)}</strong>
+                                    <SessionCourse
+                                        name={nextStudentSession.course}
+                                        level={courses.find((course) => course.id === nextStudentSession.courseId)?.level}
+                                    />
+                                </>
+                            ) : (
+                                <p className="muted">Aucune séance à venir réservée.</p>
+                            )}
+                        </div>
                     )}
                     {!editingStudent && (
-                        <div className="profile_assignments">
+                        <section className="student_courses">
                             <h3>Ses cours et séances</h3>
-                            <div className="profile_next_session">
-                                <span className="section_kicker">Prochaine séance réservée</span>
-                                {nextStudentSession ? (
-                                    <>
-                                        <strong>{dateLabel(nextStudentSession.startsAt)}</strong>
-                                        <span>{formatCourseName(nextStudentSession.course)}</span>
-                                    </>
-                                ) : (
-                                    <p className="muted">Aucune séance à venir réservée.</p>
-                                )}
-                            </div>
+                            <StudentCredits
+                                key={student.id}
+                                userId={student.id}
+                                courses={courses}
+                                entitlements={student.entitlements}
+                                busy={studentBusy}
+                                onBusyChange={setStudentBusy}
+                                onNotify={notify}
+                                onUpdated={updateStudentEntitlement}
+                            />
                             {student.entitlements.length === 0 && (
                                 <p className="muted">Aucun cours attribué. Ajoutez son premier cours pour commencer.</p>
                             )}
@@ -1190,273 +1233,215 @@ export default function AdminDashboard({
                                             Number(a.remaining <= 0) - Number(b.remaining <= 0) ||
                                             new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime(),
                                     )
-                                    .map((e) => (
-                                        <li key={e.id}>
-                                            <details className="student_purchase">
-                                                <summary className="student_purchase_heading">
-                                                    <strong>{formatCourseName(e.course)}</strong>
-                                                    <span
-                                                        className="badge"
-                                                        data-level={courses.find((course) => course.id === e.courseId)?.level ?? 'INITIATION'}
-                                                    >
-                                                        {
-                                                            courseLevels[
-                                                                courses.find((course) => course.id === e.courseId)
-                                                                    ?.level ?? 'INITIATION'
-                                                            ]
-                                                        }
-                                                    </span>
-                                                    <span
-                                                        className="badge"
-                                                        data-tone={
-                                                            e.status !== 'SUSPENDED' &&
-                                                            new Date(e.expiresAt) > new Date() &&
-                                                            e.remaining <= 0
-                                                                ? 'exhausted'
-                                                                : undefined
-                                                        }
-                                                    >
-                                                        {e.status === 'SUSPENDED'
-                                                            ? 'Suspendu'
-                                                            : new Date(e.expiresAt) <= new Date()
-                                                              ? 'Expiré'
-                                                              : e.remaining <= 0
-                                                                ? 'Épuisé'
-                                                                : 'Actif'}
-                                                    </span>
-                                                </summary>
-                                                {!editingStudent && (
-                                                    <StudentCourseActions
-                                                        userId={student.id}
-                                                        entitlement={e}
-                                                        busy={studentBusy}
-                                                        onBusyChange={setStudentBusy}
-                                                        onNotify={notify}
-                                                        onUpdated={(updated) => {
-                                                            setStudent((current) =>
-                                                                current
-                                                                    ? {
-                                                                          ...current,
-                                                                          entitlements: current.entitlements.map(
-                                                                              (item) =>
-                                                                                  item.id === updated.id
-                                                                                      ? updated
-                                                                                      : item,
-                                                                          ),
-                                                                      }
-                                                                    : null,
-                                                            )
-                                                            setRefresh((value) => value + 1)
-                                                            router.refresh()
-                                                        }}
-                                                        onDeleted={(id) => {
-                                                            setStudent((current) =>
-                                                                current
-                                                                    ? {
-                                                                          ...current,
-                                                                          entitlements: current.entitlements.filter(
-                                                                              (item) => item.id !== id,
-                                                                          ),
-                                                                      }
-                                                                    : null,
-                                                            )
-                                                            setRefresh((value) => value + 1)
-                                                            router.refresh()
-                                                        }}
-                                                    />
-                                                )}
-                                                <dl className="admin_settings">
-                                                    <div>
-                                                        <dt>Date d’attribution</dt>
-                                                        <dd>{new Date(e.purchaseDate).toLocaleDateString('fr-FR')}</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt>Valable jusqu’au</dt>
-                                                        <dd>{new Date(e.expiresAt).toLocaleDateString('fr-FR')}</dd>
-                                                    </div>
-                                                    <div>
-                                                        <dt>Séances restantes</dt>
-                                                        <dd>
-                                                            {Math.max(0, e.remaining)} sur {e.total}
-                                                        </dd>
-                                                    </div>
-                                                </dl>
-                                                {(['upcoming', 'past'] as const).map((period) => {
-                                                    const bookings = e.bookings
-                                                        .filter((booking) =>
-                                                            period === 'upcoming'
-                                                                ? new Date(booking.endsAt) > new Date()
-                                                                : new Date(booking.endsAt) <= new Date(),
-                                                        )
-                                                        .sort((a, b) =>
-                                                            period === 'upcoming'
-                                                                ? new Date(a.startsAt).getTime() -
-                                                                  new Date(b.startsAt).getTime()
-                                                                : new Date(b.startsAt).getTime() -
-                                                                  new Date(a.startsAt).getTime(),
-                                                        )
-                                                    if (period === 'past' && bookings.length === 0) return null
-                                                    return (
-                                                        <section key={period} className="student_history_details">
-                                                            <h4>
-                                                                {period === 'upcoming'
-                                                                    ? 'Séances à venir'
-                                                                    : 'Séances passées'}
-                                                            </h4>
-                                                            {bookings.length === 0 ? (
-                                                                <p className="muted">
-                                                                    {period === 'upcoming'
-                                                                        ? 'Aucune séance à venir.'
-                                                                        : 'Aucune séance passée.'}
-                                                                </p>
-                                                            ) : (
-                                                                <ul className="student_booking_history">
-                                                                    {bookings.map((booking) => (
-                                                                        <li key={booking.id}>
-                                                                            {period === 'upcoming' ? (
-                                                                                <strong>
-                                                                                    {new Date(
-                                                                                        booking.startsAt,
-                                                                                    ).toLocaleDateString('fr-FR', {
-                                                                                        weekday: 'long',
-                                                                                        day: 'numeric',
-                                                                                        month: 'long',
-                                                                                        year: 'numeric',
-                                                                                        timeZone: 'Europe/Paris',
-                                                                                    })}{' '}
-                                                                                    de{' '}
-                                                                                    {new Date(
-                                                                                        booking.startsAt,
-                                                                                    ).toLocaleTimeString('fr-FR', {
-                                                                                        hour: '2-digit',
-                                                                                        minute: '2-digit',
-                                                                                        timeZone: 'Europe/Paris',
-                                                                                    })}{' '}
-                                                                                    à{' '}
-                                                                                    {new Date(
-                                                                                        booking.endsAt,
-                                                                                    ).toLocaleTimeString('fr-FR', {
-                                                                                        hour: '2-digit',
-                                                                                        minute: '2-digit',
-                                                                                        timeZone: 'Europe/Paris',
-                                                                                    })}
-                                                                                </strong>
-                                                                            ) : (
-                                                                                <>
-                                                                                    <strong>
-                                                                                        {dateLabel(booking.startsAt)}
-                                                                                    </strong>{' '}
-                                                                                    ·{' '}
-                                                                                    {formatCourseName(booking.course)}
-                                                                                </>
-                                                                            )}
-                                                                            {(booking.status === 'CANCELLED' ||
-                                                                                booking.attendance === 'PRESENT' ||
-                                                                                booking.attendance === 'ABSENT' ||
-                                                                                booking.status === 'COMPLETED' ||
-                                                                                new Date(booking.endsAt) <=
-                                                                                    new Date()) && (
-                                                                                <span className="muted">
-                                                                                    {' '}
-                                                                                    ·{' '}
-                                                                                    {booking.status === 'CANCELLED'
-                                                                                        ? 'Annulée'
-                                                                                        : booking.attendance ===
-                                                                                            'PRESENT'
-                                                                                          ? 'Présent'
-                                                                                          : booking.attendance ===
-                                                                                              'ABSENT'
-                                                                                            ? 'Absent'
-                                                                                            : booking.status ===
-                                                                                                'COMPLETED'
-                                                                                              ? 'Terminée'
-                                                                                              : new Date(
-                                                                                                      booking.endsAt,
-                                                                                                  ) < new Date()
-                                                                                                ? 'Passée · Présence non renseignée'
-                                                                                                : ''}
-                                                                                </span>
-                                                                            )}
-                                                                            {booking.status === 'BOOKED' && (
-                                                                                <BookingActions
-                                                                                    compact
-                                                                                    bookingId={booking.id}
-                                                                                    busy={studentBusy}
-                                                                                    onBusyChange={setStudentBusy}
-                                                                                    onNotify={notify}
-                                                                                    onMoved={(moved) =>
-                                                                                        updateIndividualBooking(
-                                                                                            booking.id,
-                                                                                            moved,
-                                                                                        )
-                                                                                    }
-                                                                                    onCancelled={() =>
-                                                                                        updateIndividualBooking(
-                                                                                            booking.id,
-                                                                                        )
-                                                                                    }
-                                                                                />
-                                                                            )}
-                                                                        </li>
-                                                                    ))}
-                                                                </ul>
-                                                            )}
-                                                        </section>
-                                                    )
-                                                })}
-                                            </details>
-                                        </li>
-                                    ))}
-                            </ul>
-                            {!editingStudent && (
-                                <StudentCredits
-                                    key={student.id}
-                                    userId={student.id}
-                                    courses={courses}
-                                    entitlements={student.entitlements}
-                                    busy={studentBusy}
-                                    onBusyChange={setStudentBusy}
-                                    onNotify={notify}
-                                    onUpdated={(entitlement) => {
-                                        setStudent((current) =>
-                                            current
-                                                ? {
-                                                      ...current,
-                                                      entitlements: current.entitlements.some(
-                                                          (e) => e.id === entitlement.id,
-                                                      )
-                                                          ? current.entitlements.map((e) =>
-                                                                e.id === entitlement.id ? entitlement : e,
-                                                            )
-                                                          : [entitlement, ...current.entitlements],
-                                                  }
-                                                : null,
+                                    .map((e) => {
+                                        const level = courses.find((course) => course.id === e.courseId)?.level ?? 'INITIATION'
+                                        const badges = (
+                                            <span className="student_course_badges">
+                                                <span
+                                                    className="badge"
+                                                    data-tone={
+                                                        e.status !== 'SUSPENDED' &&
+                                                        new Date(e.expiresAt) > new Date() &&
+                                                        e.remaining <= 0
+                                                            ? 'exhausted'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    {e.status === 'SUSPENDED'
+                                                        ? 'Suspendu'
+                                                        : new Date(e.expiresAt) <= new Date()
+                                                          ? 'Expiré'
+                                                          : e.remaining <= 0
+                                                            ? 'Épuisé'
+                                                            : 'Actif'}
+                                                </span>
+                                                <span
+                                                    className="badge"
+                                                    data-level={level}
+                                                >
+                                                    {courseLevels[level]}
+                                                </span>
+                                            </span>
                                         )
-                                        router.refresh()
-                                    }}
-                                />
-                            )}
-                        </div>
+                                        return (
+                                            <li key={e.id}>
+                                                <button
+                                                    className="student_purchase student_purchase_heading"
+                                                    type="button"
+                                                    aria-haspopup="dialog"
+                                                    onClick={() => setStudentCourseId(e.id)}
+                                                >
+                                                    <span className="student_course_summary">
+                                                        <strong>{formatCourseName(e.course)}</strong>
+                                                        <span className="student_course_balance">
+                                                            {Math.max(0, e.remaining)} sur {e.total} séances restantes
+                                                        </span>
+                                                    </span>
+                                                    {badges}
+                                                </button>
+                                                {studentCourseId === e.id && (
+                                                    <SidePanel
+                                                        titleId="admin-student-course-title"
+                                                        busy={studentBusy}
+                                                        onClose={() => setStudentCourseId(null)}
+                                                    >
+                                                        <span className="section_kicker">{student.name}</span>
+                                                        <h2 id="admin-student-course-title">{formatCourseName(e.course)}</h2>
+                                                        <div className="student_course_panel_badges">{badges}</div>
+                                                        <div className="admin_toast_region" role="status" aria-atomic="true">
+                                                            {toast && <ToastMessage key={toast.id} message={toast.message} />}
+                                                        </div>
+                                                        <div className="student_course_details">
+                                                            <dl className="admin_settings">
+                                                                <div>
+                                                                    <dt>Date d’attribution</dt>
+                                                                    <dd>{new Date(e.purchaseDate).toLocaleDateString('fr-FR')}</dd>
+                                                                </div>
+                                                                <div>
+                                                                    <dt>Valable jusqu’au</dt>
+                                                                    <dd>{new Date(e.expiresAt).toLocaleDateString('fr-FR')}</dd>
+                                                                </div>
+                                                                <div>
+                                                                    <dt>Séances restantes</dt>
+                                                                    <dd>{Math.max(0, e.remaining)} sur {e.total}</dd>
+                                                                </div>
+                                                            </dl>
+                                                            <StudentBooking
+                                                                userId={student.id}
+                                                                studentName={`${student.firstName} ${student.lastName.toLocaleUpperCase('fr-FR')}`}
+                                                                entitlement={e}
+                                                                busy={studentBusy}
+                                                                onBusyChange={setStudentBusy}
+                                                                onUpdated={updateStudentEntitlement}
+                                                                onNotify={notify}
+                                                            />
+                                                            {(['upcoming', 'past'] as const).map((period) => {
+                                                                const bookings = e.bookings
+                                                                    .filter((booking) =>
+                                                                        period === 'upcoming'
+                                                                            ? new Date(booking.endsAt) > new Date()
+                                                                            : new Date(booking.endsAt) <= new Date(),
+                                                                    )
+                                                                    .sort((a, b) =>
+                                                                        period === 'upcoming'
+                                                                            ? new Date(a.startsAt).getTime() -
+                                                                              new Date(b.startsAt).getTime()
+                                                                            : new Date(b.startsAt).getTime() -
+                                                                              new Date(a.startsAt).getTime(),
+                                                                    )
+                                                                if (bookings.length === 0) return null
+                                                                return (
+                                                                    <section key={period} className="student_history_details">
+                                                                        <h4>
+                                                                            {period === 'upcoming'
+                                                                                ? 'Séances à venir'
+                                                                                : 'Séances passées'}
+                                                                        </h4>
+                                                                        <ul className="student_booking_history">
+                                                                            {bookings.map((booking) => (
+                                                                                <li key={booking.id}>
+                                                                                    <div className="student_booking_heading">
+                                                                                        <strong>{sessionTimeLabel(booking)}</strong>
+                                                                                        {booking.status === 'CANCELLED' ? (
+                                                                                            <span className="badge" data-tone="neutral">Annulée</span>
+                                                                                        ) : booking.attendance === 'PRESENT' ? (
+                                                                                            <span className="badge">Présent</span>
+                                                                                        ) : booking.attendance === 'ABSENT' ? (
+                                                                                            <span className="badge" data-tone="danger">Absent</span>
+                                                                                        ) : null}
+                                                                                    </div>
+                                                                                    {booking.status !== 'CANCELLED' && (
+                                                                                        <div className="muted">
+                                                                                            {booking.teacher
+                                                                                                ? `Professeur · ${booking.teacher}`
+                                                                                                : 'Professeur non attribué'}
+                                                                                        </div>
+                                                                                    )}
+                                                                                    {booking.status === 'BOOKED' && (
+                                                                                        <BookingActions
+                                                                                            compact
+                                                                                            bookingId={booking.id}
+                                                                                            busy={studentBusy}
+                                                                                            onBusyChange={setStudentBusy}
+                                                                                            onNotify={notify}
+                                                                                            onMoved={(moved) =>
+                                                                                                updateIndividualBooking(
+                                                                                                    booking.id,
+                                                                                                    moved,
+                                                                                                )
+                                                                                            }
+                                                                                            onCancelled={() =>
+                                                                                                updateIndividualBooking(
+                                                                                                    booking.id,
+                                                                                                )
+                                                                                            }
+                                                                                        />
+                                                                                    )}
+                                                                                </li>
+                                                                            ))}
+                                                                        </ul>
+                                                                    </section>
+                                                                )
+                                                            })}
+                                                            <StudentAttendance
+                                                                studentId={student.id}
+                                                                studentName={`${student.lastName} ${student.firstName}`}
+                                                                entitlementId={e.id}
+                                                                course={e.course}
+                                                                bookings={e.bookings}
+                                                            />
+                                                            <StudentCourseActions
+                                                                userId={student.id}
+                                                                entitlement={e}
+                                                                busy={studentBusy}
+                                                                onBusyChange={setStudentBusy}
+                                                                onNotify={notify}
+                                                                onUpdated={updateStudentEntitlement}
+                                                                onDeleted={(id) => {
+                                                                    setStudentCourseId(null)
+                                                                    setStudent((current) =>
+                                                                        current
+                                                                            ? {
+                                                                                  ...current,
+                                                                                  entitlements: current.entitlements.filter(
+                                                                                      (item) => item.id !== id,
+                                                                                  ),
+                                                                              }
+                                                                            : null,
+                                                                    )
+                                                                    setRefresh((value) => value + 1)
+                                                                    router.refresh()
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    </SidePanel>
+                                                )}
+                                            </li>
+                                        )
+                                    })}
+                            </ul>
+                        </section>
                     )}
                     {!editingStudent && (
                         <>
-                            <button
-                                type="button"
-                                className="btn btn-medium"
-                                disabled={studentBusy}
-                                onClick={() => setEditingStudent(true)}
-                            >
-                                Modifier l'étudiant
-                            </button>
-                            <hr className="subtle_rule" />
-                            <button
-                                type="button"
-                                className="btn btn-medium danger"
-                                disabled={studentBusy}
-                                onClick={deleteStudent}
-                            >
-                                Supprimer l’étudiant
-                            </button>
+                            <div className="form_actions sidepanel_actions">
+                                <button
+                                    type="button"
+                                    className="btn btn-medium"
+                                    disabled={studentBusy}
+                                    onClick={() => setEditingStudent(true)}
+                                >
+                                    Modifier l'étudiant
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn btn-medium danger"
+                                    disabled={studentBusy}
+                                    onClick={deleteStudent}
+                                >
+                                    Supprimer l’étudiant
+                                </button>
+                            </div>
                         </>
                     )}
                     {studentError && (
@@ -1490,21 +1475,14 @@ export default function AdminDashboard({
                         onNotify={notify}
                         key={editingCourse.id}
                         course={editingCourse}
+                        onDelete={deleteCourse}
+                        deleting={courseBusy}
                         onBusyChange={setCourseBusy}
                         onSaved={() => {
                             setEditingCourse(null)
                             setRefresh((n) => n + 1)
                         }}
                     />
-                    <hr className="subtle_rule" />
-                    <button
-                        type="button"
-                        className="btn btn-medium danger"
-                        disabled={courseBusy}
-                        onClick={deleteCourse}
-                    >
-                        Supprimer le cours
-                    </button>
                     {courseError && (
                         <p className="error" role="alert">
                             {courseError}
@@ -1722,7 +1700,12 @@ export default function AdminDashboard({
                                                 </span>
                                             </div>
                                         </div>
-                                        <StudentNotes bookingId={student.bookingId} studentName={student.name} readOnly />
+                                        <StudentNotes
+                                            bookingId={student.bookingId}
+                                            studentName={student.name}
+                                            notesCount={student.notesCount}
+                                            readOnly
+                                        />
                                         {student.status === 'BOOKED' && (
                                             <BookingActions
                                                 compact
@@ -1764,7 +1747,7 @@ export default function AdminDashboard({
                             {slotError}
                         </p>
                     )}
-                    <div className="form_actions slot_detail_actions">
+                    <div className="form_actions sidepanel_actions">
                         <button
                             className="btn btn-medium"
                             disabled={busy}
@@ -1788,13 +1771,13 @@ export default function AdminDashboard({
                         >
                             Modifier la séance
                         </button>
+                        <button type="button" className="btn btn-medium danger" disabled={busy} onClick={remove}>
+                            Supprimer la séance
+                        </button>
                     </div>
-                    <hr className="subtle_rule" />
-                    <button type="button" className="btn btn-medium danger" disabled={busy} onClick={remove}>
-                        Supprimer la séance
-                    </button>
                 </SidePanel>
             )}
+            {confirmationDialog}
         </>
     )
 }

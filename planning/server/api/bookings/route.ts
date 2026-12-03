@@ -13,8 +13,8 @@ export async function POST(req: Request) {
     try {
         const data = createSchema.parse(await req.json())
         const userId = actor.role === 'ADMIN' ? data.userId || actor.id : actor.id
-        const booking = await book(userId, data.entitlementId, data.slotId, actor.role === 'ADMIN')
-        return Response.json(booking, { status: 201 })
+        const { course, ...booking } = await book(userId, data.entitlementId, data.slotId, actor.role === 'ADMIN')
+        return Response.json({ ...booking, cancellationHours: course.cancellationHours }, { status: 201 })
     } catch (e) {
         return Response.json({ error: e instanceof Error ? e.message : 'Erreur' }, { status: 400 })
     }
@@ -55,7 +55,7 @@ export async function PATCH(req: Request) {
             date: booking.slot.startsAt.toISOString(),
             endsAt: booking.slot.endsAt.toISOString(),
             status: booking.status,
-            cancellationHours: booking.slot.course?.cancellationHours ?? 48,
+            cancellationHours: booking.course.cancellationHours,
             teacherId: booking.teacherId,
             teacher: booking.teacher
                 ? `${booking.teacher.firstName} ${booking.teacher.lastName.toLocaleUpperCase('fr-FR')}`

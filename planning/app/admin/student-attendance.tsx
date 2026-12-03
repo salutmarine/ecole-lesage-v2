@@ -1,7 +1,7 @@
-import { formatCourseName } from '@/lib/course-name'
 import { useState } from 'react'
 import { downloadPdf } from '@/lib/download-pdf'
-import { attendanceDate, attendanceTime, isAttestedSession } from '@/lib/student-attendance'
+import { attendanceFilename, isAttestedSession } from '@/lib/student-attendance'
+import Toast from '@/components/toast'
 
 type Booking = {
     id: string
@@ -12,65 +12,53 @@ type Booking = {
     status: string
 }
 
-export default function StudentAttendance({ studentId, bookings }: { studentId: string; bookings: Booking[] }) {
+export default function StudentAttendance({
+    studentId,
+    studentName,
+    entitlementId,
+    course,
+    bookings,
+}: {
+    studentId: string
+    studentName: string
+    entitlementId: string
+    course: string
+    bookings: Booking[]
+}) {
     const [busy, setBusy] = useState(false)
-    const [error, setError] = useState('')
-    const sessions = bookings
-        .filter(isAttestedSession)
-        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id))
+    const [error, setError] = useState<{ id: number; message: string } | null>(null)
+    const hasConfirmedAttendance = bookings.some(isAttestedSession)
 
     async function download() {
         if (busy) return
+        if (!hasConfirmedAttendance) {
+            setError((previous) => ({
+                id: (previous?.id ?? 0) + 1,
+                message: 'Aucune séance avec présence confirmée.',
+            }))
+            return
+        }
         setBusy(true)
-        setError('')
+        setError(null)
         try {
             await downloadPdf(
-                `/api/admin/students/attendance?${new URLSearchParams({ studentId })}`,
-                'feuille-emargement.pdf',
+                `/api/admin/students/attendance?${new URLSearchParams({ studentId, entitlementId })}`,
+                attendanceFilename(course, studentName),
             )
         } catch (error) {
-            setError(error instanceof Error ? error.message : 'Export impossible.')
+            setError({ id: 1, message: error instanceof Error ? error.message : 'Export impossible.' })
         } finally {
             setBusy(false)
         }
     }
 
     return (
-        <section className="profile_assignments">
-            <h3>Émargement</h3>
+        <section className="student_history_details">
+            <h4>Feuille d’émargement</h4>
             <button className="btn btn-medium" type="button" disabled={busy} onClick={() => void download()}>
                 {busy ? 'Génération du PDF…' : 'Exporter la feuille d’émargement (PDF)'}
             </button>
-            {error && <p className="error" role="alert">{error}</p>}
-            {sessions.length ? (
-                <details className="student_history_details">
-                    <summary>
-                        {sessions.length} séance{sessions.length === 1 ? '' : 's'} avec présence confirmée
-                    </summary>
-                    <ul className="student_booking_history">
-                        {sessions.map((session) => {
-                            const start = new Date(session.startsAt)
-                            return (
-                                <li key={session.id}>
-                                    <strong>{formatCourseName(session.course)}</strong>
-                                    <div className="muted">
-                                        <time dateTime={session.startsAt}>
-                                            {attendanceDate.format(start)} · {attendanceTime.format(start)}
-                                        </time>
-                                        {' – '}
-                                        <time dateTime={session.endsAt}>
-                                            {attendanceTime.format(new Date(session.endsAt))}
-                                        </time>
-                                        {' · Présent'}
-                                    </div>
-                                </li>
-                            )
-                        })}
-                    </ul>
-                </details>
-            ) : (
-                <p className="muted">Aucune séance avec présence confirmée.</p>
-            )}
+            {error && <Toast key={error.id} message={error.message} variant="error" />}
         </section>
     )
 }

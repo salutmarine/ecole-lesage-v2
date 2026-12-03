@@ -7,6 +7,13 @@ export const adminSections = [
         slug: 'planning',
     },
     {
+        id: 'insights',
+        label: 'Tableau de bord',
+        description: 'Suivez le remplissage des séances, la demande par cours et la participation.',
+        href: '/admin/tableau-de-bord',
+        slug: 'tableau-de-bord',
+    },
+    {
         id: 'settings',
         label: 'Gestion des cours',
         description: 'Recherchez un cours, filtrez le catalogue par niveau et ajoutez ou modifiez les cours proposés.',

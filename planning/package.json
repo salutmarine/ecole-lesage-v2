@@ -24,6 +24,7 @@
         "react": "^19.2.8",
         "react-dom": "^19.2.8",
         "sirv": "^3.0.2",
+        "write-excel-file": "^4.1.1",
         "zod": "^3.24.1"
     },
     "devDependencies": {

@@ -49,6 +49,7 @@ export async function GET(req: Request) {
                             email: true,
                             phone: true,
                             language: true,
+                            _count: { select: { followUpNotes: true } },
                             entitlements: {
                                 select: {
                                     courseId: true,
@@ -110,6 +111,7 @@ export async function GET(req: Request) {
                     ? {
                           students: s.bookings.map((booking) => ({
                               bookingId: booking.id,
+                              notesCount: booking.user._count.followUpNotes,
                               entitlementId: booking.entitlementId,
                               teacherId: booking.teacherId,
                               teacher: booking.teacher

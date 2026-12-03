@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
 import { db } from './db.js'
+import { bookingDeadlineMessage } from './booking-deadline.js'
 import { validateBooking } from './booking.js'
 import { validateSlotTeachers } from './slot-teachers.js'
 
@@ -8,14 +9,13 @@ type Client = Prisma.TransactionClient
 export async function managedBooking(tx: Client, id: string, actor: Actor) {
     const booking = await tx.booking.findUnique({
         where: { id },
-        include: { slot: { include: { course: true } }, course: true },
+        include: { slot: true, course: true },
     })
     if (!booking || (actor.role !== 'ADMIN' && booking.userId !== actor.id)) throw Error('Réservation introuvable.')
     if (booking.status !== 'BOOKED') throw Error('Seule une réservation confirmée peut être modifiée ou annulée.')
     if (actor.role !== 'ADMIN') {
-        const hours = booking.slot.course?.cancellationHours ?? 48
-        if (booking.slot.startsAt <= new Date() || booking.slot.startsAt.getTime() - Date.now() < hours * 3600000)
-            throw Error(`Modification ou annulation impossible moins de ${hours} h avant la séance.`)
+        const message = bookingDeadlineMessage(booking.slot.startsAt.getTime(), booking.course.cancellationHours)
+        if (message) throw Error(message)
     }
     return booking
 }

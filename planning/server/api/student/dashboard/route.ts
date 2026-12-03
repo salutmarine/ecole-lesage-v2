@@ -41,7 +41,7 @@ export async function GET(req: Request) {
             course: b.course.name,
             date: b.slot.startsAt.toISOString(),
             status: b.status,
-            cancellationHours: b.slot.course?.cancellationHours ?? 48,
+            cancellationHours: b.course.cancellationHours,
         })),
     })
 }

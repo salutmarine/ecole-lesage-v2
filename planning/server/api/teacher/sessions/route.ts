@@ -35,7 +35,14 @@ export async function GET(req: Request) {
                                 },
                             },
                         },
-                        user: { select: { firstName: true, lastName: true, language: true } },
+                        user: {
+                            select: {
+                                firstName: true,
+                                lastName: true,
+                                language: true,
+                                _count: { select: { followUpNotes: true } },
+                            },
+                        },
                         course: { select: { id: true, name: true, level: true } },
                         teacher: { select: { firstName: true, lastName: true } },
                     },
@@ -76,6 +83,7 @@ export async function GET(req: Request) {
                 blocked: slot.blocked,
                 students: slot.bookings.map((booking) => ({
                     bookingId: booking.id,
+                    notesCount: booking.user._count.followUpNotes,
                     sessionNumber:
                         1 + booking.entitlement.bookings.filter((other) => other.slot.startsAt < slot.startsAt).length,
                     totalSessions: booking.entitlement.totalSessions,

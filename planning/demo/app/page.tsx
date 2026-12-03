@@ -7,7 +7,7 @@ import { StudentNavigationProvider } from '@/components/student-navigation'
 import Login from '@/app/page'
 import { adminSections } from '@/lib/admin-navigation'
 import { adminProps, teacherProps, hydrate, displayTeacher } from '@/demo/lib/admin-store'
-import { loadState, saveState, remaining, demoStudentId, type State } from '@/demo/lib/store'
+import { bookingCancellationHours, loadState, saveState, remaining, demoStudentId, type State } from '@/demo/lib/store'
 import { importShowcasePurchases, SHOWCASE_COMMERCE_KEY } from '@/demo/lib/showcase-purchases'
 import { router } from '@/lib/navigation'
 export default function Demo() {
@@ -122,6 +122,7 @@ export default function Demo() {
                                     )
                                     .map((booking) => ({
                                         ...booking,
+                                        cancellationHours: bookingCancellationHours(state, booking),
                                         teacher: displayTeacher(state, booking.teacher),
                                     }))}
                             />

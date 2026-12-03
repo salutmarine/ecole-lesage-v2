@@ -1,3 +1,4 @@
+import { useConfirmation } from '@/components/confirmation-dialog'
 import { apiFetch } from '@/lib/client-api'
 import { formatCourseName } from '@/lib/course-name'
 import { useState } from 'react'
@@ -20,6 +21,7 @@ export default function StudentCourseActions({
     onDeleted: (id: string) => void
     onNotify: (message: string) => void
 }) {
+    const { askConfirmation, confirmationDialog } = useConfirmation()
     const [editing, setEditing] = useState(false)
     const [total, setTotal] = useState(entitlement.total)
     const [error, setError] = useState('')
@@ -28,13 +30,13 @@ export default function StudentCourseActions({
     ).length
     async function save(remove = false) {
         if (busy) return
-        if (
-            remove &&
-            !confirm(
+        if (remove) {
+            const confirmed = await askConfirmation(
                 `Supprimer le cours « ${formatCourseName(entitlement.course)} » de cet étudiant ? Toutes les réservations et l’historique de séances associés à cet achat seront également supprimés.`,
+                'Supprimer',
             )
-        )
-            return
+            if (!confirmed) return
+        }
         onBusyChange(true)
         setError('')
         try {
@@ -60,11 +62,11 @@ export default function StudentCourseActions({
         }
     }
     return (
-        <div className="student_credit_tools">
+        <div className="sidepanel_actions">
             <div className="form_actions">
                 <button
                     type="button"
-                    className="btn secondary"
+                    className="btn btn-medium"
                     disabled={busy}
                     onClick={() => {
                         setTotal(entitlement.total)
@@ -74,13 +76,13 @@ export default function StudentCourseActions({
                 >
                     Modifier le nombre de séances
                 </button>
-                <button type="button" className="btn danger" disabled={busy} onClick={() => void save(true)}>
+                <button type="button" className="btn btn-medium danger" disabled={busy} onClick={() => void save(true)}>
                     Supprimer ce cours
                 </button>
             </div>
             {editing && (
                 <form
-                    className="student_credit_form"
+                    className="student_credit_form student_session_count_form"
                     onSubmit={(event) => {
                         event.preventDefault()
                         void save()
@@ -94,11 +96,12 @@ export default function StudentCourseActions({
                         max={100000}
                         step={1}
                         required
+                        autoFocus
                         disabled={busy}
                         value={total}
                         onChange={(event) => setTotal(Number(event.target.value))}
                     />
-                    <p className="muted field_spacing">
+                    <p className="muted">
                         {used} séances réservées ou effectuées. Le nouveau solde sera de {Math.max(0, total - used)}{' '}
                         séances.
                     </p>
@@ -107,7 +110,7 @@ export default function StudentCourseActions({
                             Enregistrer
                         </button>
                         <button
-                            className="btn secondary"
+                            className="btn btn-medium secondary"
                             type="button"
                             disabled={busy}
                             onClick={() => setEditing(false)}
@@ -122,6 +125,7 @@ export default function StudentCourseActions({
                     {error}
                 </p>
             )}
+            {confirmationDialog}
         </div>
     )
 }

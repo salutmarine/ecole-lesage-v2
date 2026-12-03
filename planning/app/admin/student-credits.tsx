@@ -2,7 +2,6 @@ import { apiFetch } from '@/lib/client-api'
 import { formatCourseName } from '@/lib/course-name'
 import DatePicker from '@/components/date-picker'
 import { useState } from 'react'
-import StudentBooking from './student-booking'
 
 export type StudentEntitlement = {
     id: string
@@ -13,7 +12,15 @@ export type StudentEntitlement = {
     status: string
     purchaseDate: string
     expiresAt: string
-    bookings: { id: string; course: string; startsAt: string; endsAt: string; status: string; attendance: string }[]
+    bookings: {
+        id: string
+        course: string
+        startsAt: string
+        endsAt: string
+        status: string
+        attendance: string
+        teacher: string | null
+    }[]
 }
 export default function StudentCredits({
     userId,
@@ -32,7 +39,7 @@ export default function StudentCredits({
     onUpdated: (entitlement: StudentEntitlement) => void
     onNotify: (message: string) => void
 }) {
-    const [action, setAction] = useState<'add-course' | 'add-sessions' | 'book-session' | null>(null)
+    const [action, setAction] = useState<'add-course' | 'add-sessions' | null>(null)
     const [error, setError] = useState('')
     const eligible = entitlements.filter((e) => e.status === 'ACTIVE' && new Date(e.expiresAt) > new Date())
     const defaultExpiry = new Date()
@@ -41,7 +48,7 @@ export default function StudentCredits({
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
     async function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault()
-        if (busy || !action || action === 'book-session') return
+        if (busy || !action) return
         const form = new FormData(event.currentTarget)
         onBusyChange(true)
         setError('')
@@ -87,31 +94,8 @@ export default function StudentCredits({
                 >
                     Ajouter un cours
                 </button>
-                <button
-                    type="button"
-                    className="btn secondary"
-                    disabled={busy || !eligible.some((e) => e.remaining > 0)}
-                    aria-expanded={action === 'book-session'}
-                    onClick={() => {
-                        setAction('book-session')
-                        setError('')
-                    }}
-                >
-                    Réserver une séance
-                </button>
             </div>
-            {action === 'book-session' && (
-                <StudentBooking
-                    userId={userId}
-                    entitlements={entitlements}
-                    busy={busy}
-                    onBusyChange={onBusyChange}
-                    onUpdated={onUpdated}
-                    onNotify={onNotify}
-                    onClose={() => setAction(null)}
-                />
-            )}
-            {action && action !== 'book-session' && (
+            {action && (
                 <form key={action} className="student_credit_form" onSubmit={submit}>
                     <h4>{action === 'add-course' ? 'Ajouter un cours' : 'Créditer des séances'}</h4>
                     <fieldset disabled={busy}>

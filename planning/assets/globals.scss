@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@200..800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda&family=Manrope:wght@200..800&display=swap');
 
 // Variables et fondations
 :root {
@@ -45,7 +45,7 @@
     --shadow: 0 8px 30px rgba(31, 48, 36, 0.045);
     --card-radius: 14px;
     --action-icon-size: 18px;
-    --heading-font: 'Manrope', sans-serif;
+    --heading-font: 'Bodoni Moda', 'Times New Roman', serif;
     font-family: 'Manrope', sans-serif;
     color: var(--ink);
     background: var(--paper);
@@ -82,8 +82,10 @@ p {
     margin-top: 0;
 }
 h1,
-h2 {
-    font-family: inherit;
+h2,
+h3,
+h4 {
+    font-family: var(--heading-font);
 }
 h1 {
     font-size: 30px;
@@ -123,7 +125,7 @@ h2 {
         display: inline-flex;
         align-items: center;
         gap: 10px;
-        font: 200 24px Georgia, serif;
+        font: 400 24px var(--heading-font);
 
         img {
             display: block;
@@ -288,7 +290,7 @@ h2 {
     > h2 {
         font-family: var(--heading-font);
         font-size: 23px;
-        font-weight: 600;
+        font-weight: 400;
     }
 }
 .btn {
@@ -408,8 +410,20 @@ label {
 .spaced_actions {
     margin-top: 12px;
 }
-.slot_detail_actions {
+.sidepanel_actions {
     margin-top: 70px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+
+    &.form_actions,
+    > .form_actions {
+        flex-wrap: nowrap;
+
+        > button {
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+    }
 }
 .badge {
     display: inline-block;
@@ -514,7 +528,7 @@ label {
         margin: 0 0 7px;
     }
     h1 {
-        font: 600 clamp(34px, 5vw, 40px)/1.15 var(--heading-font);
+        font: 400 clamp(34px, 5vw, 48px)/1.15 var(--heading-font);
         letter-spacing: normal;
         margin: 0;
     }
@@ -527,7 +541,7 @@ label {
 
 // Titres et navigation des espaces
 .view_title {
-    font: 600 clamp(24px, 3vw, 28px)/1.15 var(--heading-font);
+    font: 400 clamp(24px, 3vw, 32px)/1.15 var(--heading-font);
 }
 .section_kicker {
     text-transform: uppercase;
@@ -550,7 +564,7 @@ label {
     overflow: hidden;
     h1 {
         margin: 4px 0 7px;
-        font: 600 29px/1.15 var(--heading-font);
+        font: 400 29px/1.15 var(--heading-font);
     }
     p {
         font-size: 13px;
@@ -616,7 +630,7 @@ label {
 
     &_title {
         margin-bottom: 12px;
-        font: 600 22px/1.2 var(--heading-font);
+        font: 400 22px/1.2 var(--heading-font);
         &::first-letter {
             text-transform: uppercase;
         }
@@ -760,6 +774,234 @@ label {
     }
 }
 
+// Statistiques du planning
+.insights_dashboard {
+    display: grid;
+    gap: 18px;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.insights_metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 12px;
+    margin: 0;
+
+    > div {
+        padding: 18px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+    }
+
+    dt {
+        color: var(--text-subtle);
+        font-size: 12px;
+    }
+
+    dd {
+        margin: 8px 0 0;
+        font: 400 30px/1.1 var(--heading-font);
+    }
+}
+
+.insights_panel {
+    min-width: 0;
+    padding: clamp(16px, 2.4vw, 26px);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 13px;
+
+    h2 {
+        margin: 0 0 6px;
+        font: 400 23px/1.2 var(--heading-font);
+    }
+}
+
+.insights_note,
+.insights_empty {
+    margin: 0 0 16px;
+    color: var(--text-subtle);
+    line-height: 1.5;
+}
+.insights_empty {
+    margin-bottom: 0;
+}
+
+.insights_columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.insights_extremes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+
+    > div {
+        display: grid;
+        gap: 4px;
+        padding: 12px;
+        border-radius: 5px;
+        background: var(--session-blue-background);
+        color: var(--session-blue-accent);
+    }
+
+    > div + div {
+        background: var(--paper);
+        color: var(--ink);
+    }
+
+    strong {
+        text-transform: capitalize;
+    }
+}
+
+.insights_weekdays,
+.insights_ranked,
+.insights_teachers,
+.insights_teachers ul {
+    display: grid;
+    gap: 10px;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+
+.insights_weekdays > li {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr) 64px 105px;
+    align-items: center;
+    gap: 10px;
+
+    strong {
+        text-transform: capitalize;
+    }
+
+    > span,
+    > small {
+        text-align: right;
+    }
+}
+
+.insights_bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--paper);
+
+    span {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--primary);
+    }
+
+    span[data-peak] {
+        background: var(--session-green-accent);
+    }
+}
+
+.insights_ranked_label,
+.insights_teachers ul > li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+.insights_ranked_label {
+    margin-bottom: 6px;
+}
+
+.insights_participants > li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+
+    small {
+        display: block;
+        margin-top: 4px;
+    }
+}
+
+.insights_rank {
+    flex: 0 0 30px;
+    text-align: center;
+    line-height: 30px;
+    background: var(--paper);
+    border-radius: 50%;
+}
+
+.insights_teachers {
+    grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+
+    > li {
+        display: grid;
+        align-content: start;
+        gap: 8px;
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+    }
+
+    small {
+        white-space: nowrap;
+    }
+}
+
+.insights_search {
+    max-width: 300px;
+
+    input {
+        margin-bottom: 12px;
+    }
+}
+
+.insights_table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+        padding: 10px 6px;
+        border-bottom: 1px solid var(--line);
+        text-align: right;
+    }
+
+    th:first-child {
+        overflow-wrap: anywhere;
+        text-align: left;
+    }
+
+    tbody th {
+        font-weight: 400;
+    }
+}
+
+@media (max-width: 640px) {
+    .insights_columns {
+        grid-template-columns: 1fr;
+    }
+
+    .insights_weekdays > li {
+        grid-template-columns: 65px minmax(0, 1fr) 55px;
+        gap: 4px 8px;
+
+        > small {
+            grid-column: 2 / -1;
+        }
+    }
+
+    .insights_table {
+        font-size: 11px;
+    }
+}
+
 // Catalogues et listes
 .directory {
     &_header {
@@ -872,13 +1114,18 @@ label {
     border: 0;
     border-top: 1px solid var(--line);
 
-    legend {
-        padding-inline-end: 10px;
-        font-size: 14px;
-        font-weight: 700;
-    }
     input:last-child {
         margin-bottom: 0;
+    }
+}
+
+.course_form_edit {
+    .course_form_group {
+        border-top: 0;
+    }
+
+    .course_form_group + .course_form_group {
+        margin-top: 32px;
     }
 }
 @media (max-width: 600px) {
@@ -1610,7 +1857,7 @@ body:has(.sidepanel[open]) {
         }
         h2 {
             margin-top: 10px;
-            font: 600 29px/1.2 var(--heading-font);
+            font: 400 29px/1.2 var(--heading-font);
         }
         .admin_settings {
             margin-bottom: 24px;
@@ -1705,6 +1952,49 @@ body:has(.sidepanel[open]) {
         color: var(--danger-text);
     }
 }
+
+.confirmation_dialog {
+    width: min(460px, calc(100vw - 40px));
+    max-height: calc(100dvh - 40px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--toast-text);
+    box-shadow: 0 8px 28px var(--toast-shadow-color);
+
+    &::backdrop {
+        background: var(--backdrop);
+    }
+
+    .confirmation_content {
+        padding: 18px 22px;
+    }
+
+    .confirmation_message {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        font-size: 13px;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+
+        .toast_icon {
+            color: var(--danger-text);
+        }
+
+        p {
+            margin: 0;
+        }
+    }
+
+    .form_actions {
+        justify-content: flex-end;
+        margin-top: 18px;
+    }
+}
+
 @keyframes toast-enter {
     from {
         opacity: 0;
@@ -1782,7 +2072,7 @@ body:has(.sidepanel[open]) {
 
     h3 {
         margin: 0 0 10px;
-        font: 600 22px/1.2 var(--heading-font);
+        font: 400 22px/1.2 var(--heading-font);
     }
 
     #past-reservations-title {
@@ -1835,9 +2125,19 @@ body:has(.sidepanel[open]) {
 
 .student_booking_history {
     padding-left: 20px;
-    li {
+    > li {
         margin-bottom: 10px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
     }
+}
+
+.student_booking_heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
 }
 
 .student_credit {
@@ -1886,14 +2186,18 @@ body:has(.sidepanel[open]) {
         }
     }
 }
-.student_history_details {
+.student_courses > h3,
+.teacher_profile_sessions > h3,
+.student_history_details > h4 {
+    margin: 0 0 12px;
+    font: 400 20px/1.5 var(--heading-font);
+}
+
+.student_history_details,
+.teacher_profile_sessions {
     font-size: 12px;
     line-height: 1.5;
     margin-top: 20px;
-    h4 {
-        margin-bottom: 8px;
-        font-size: 14px;
-    }
     .student_booking_history {
         list-style: none;
         padding: 0;
@@ -1901,18 +2205,11 @@ body:has(.sidepanel[open]) {
     }
 }
 
-.profile {
-    &_assignments {
-        margin: 24px 0;
-        padding: 20px;
-        border: 1px solid var(--line);
-        border-radius: 5px;
-        h3 {
-            margin-top: 0;
-            font-size: 16px;
-        }
-    }
+.teacher_profile_sessions {
+    margin-top: 50px;
+}
 
+.profile {
     &_next_session {
         font-size: 12px;
         line-height: 1.5;
@@ -1945,6 +2242,97 @@ body:has(.sidepanel[open]) {
         .student_purchase_heading {
             flex-wrap: wrap;
         }
+    }
+}
+
+.student_courses {
+    margin: 50px 0 24px;
+
+    > .student_credit_tools {
+        margin: 0 0 16px;
+    }
+
+    .profile_assigned_courses {
+        display: grid;
+        gap: 10px;
+
+        > li {
+            padding: 0;
+            border: 0;
+        }
+    }
+
+    .student_purchase.student_purchase_heading {
+        display: grid;
+        width: 100%;
+        grid-template-columns: minmax(0, 1fr) fit-content(45%);
+        align-items: start;
+        gap: 6px 12px;
+        min-height: 44px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--surface);
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+
+        @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+            transition: transform 0.2s ease-out;
+
+            &:hover {
+                transform: scale(1.02);
+            }
+        }
+    }
+
+    .student_course_details {
+        > .student_history_details {
+            margin-top: 50px;
+        }
+
+        .student_session_count_form {
+            border-top: 0;
+
+            > input {
+                margin-bottom: 12px;
+            }
+
+            > p {
+                margin-bottom: 24px;
+            }
+        }
+    }
+
+    .student_course_summary {
+        display: grid;
+        gap: 6px;
+        overflow-wrap: anywhere;
+
+        strong {
+            font-size: 14px;
+        }
+    }
+
+    .student_course_badges {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+
+        .badge {
+            align-self: flex-end;
+        }
+    }
+
+    .student_course_panel_badges .student_course_badges {
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+
+    .student_course_balance {
+        font-variant-numeric: tabular-nums;
     }
 }
 

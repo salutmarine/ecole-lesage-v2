@@ -1,11 +1,13 @@
-import { adminRequest, calendarSlots, displayTeacher } from './admin-store'
-import { loadState, mutateBooking, saveState, validateSlot } from './store'
+import { bookingDeadlineMessage } from '@/lib/booking-deadline'
+import { adminRequest, calendarSlots, displayTeacher, hydrate } from './admin-store'
+import { bookingCancellationHours, loadState, mutateBooking, saveState, validateSlot } from './store'
 
 // This adapter never sends an HTTP request: existing UI components use browser-local data.
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
     try {
         const url = new URL(input, 'https://demo.invalid')
-        const state = structuredClone(loadState())
+        const state = hydrate(structuredClone(loadState()))
+        const adminView = typeof window !== 'undefined' && window.location.hash.startsWith('#/admin/')
         let result: unknown
         if (url.pathname === '/api/slots') {
             const studentView = typeof window !== 'undefined' && window.location.hash.startsWith('#/student')
@@ -15,6 +17,10 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
         } else if (url.pathname === '/api/bookings/available-slots') {
             const booking = state.bookings.find((b) => b.id === url.searchParams.get('bookingId'))
             if (!booking) throw Error('Réservation introuvable.')
+            if (!adminView) {
+                const message = bookingDeadlineMessage(Date.parse(booking.date), bookingCancellationHours(state, booking))
+                if (message) throw Error(message)
+            }
             result = state.slots.filter((s) => {
                 if (s.id === booking.slotId && !url.searchParams.has('entitlementId')) return false
                 try {
@@ -30,7 +36,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
                 }
             })
         } else if (url.pathname === '/api/bookings') {
-            result = mutateBooking(state, init?.method ?? '', JSON.parse(String(init?.body ?? '{}')))
+            result = mutateBooking(state, init?.method ?? '', JSON.parse(String(init?.body ?? '{}')), adminView)
             saveState(state)
         } else {
             const response = await adminRequest(state, url, init)

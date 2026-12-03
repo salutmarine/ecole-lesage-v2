@@ -144,12 +144,16 @@ export function CourseTemplateForm({
     course,
     onSaved,
     onCancel,
+    onDelete,
+    deleting = false,
     onNotify,
     onBusyChange,
 }: {
     course?: CourseTemplate
     onSaved?: () => void
     onCancel?: () => void
+    onDelete?: () => void
+    deleting?: boolean
     onNotify?: (message: string) => void
     onBusyChange?: (busy: boolean) => void
 }) {
@@ -163,6 +167,7 @@ export function CourseTemplateForm({
     )
     return (
         <form
+            className={course ? 'course_form_edit' : undefined}
             onSubmit={(event) => {
                 const data = new FormData(event.currentTarget)
                 void submit(event, {
@@ -181,7 +186,6 @@ export function CourseTemplateForm({
             }}
         >
             <fieldset className="course_form_group">
-                <legend>Informations sur le cours</legend>
                 <label htmlFor="template-name">Nom du cours</label>
                 <input
                     id="template-name"
@@ -223,7 +227,6 @@ export function CourseTemplateForm({
                 />
             </fieldset>
             <fieldset className="course_form_group">
-                <legend>Réservations et rappels</legend>
                 <label htmlFor="template-booking-delay">
                     Délai minimum avant de prendre rendez-vous après l’achat (en heures)
                 </label>
@@ -257,9 +260,7 @@ export function CourseTemplateForm({
                     max={365}
                     step={1}
                     defaultValue={course ? (course.reminderDays ?? '') : 1}
-                    aria-describedby="template-reminder-help"
                 />
-                <p className="muted" id="template-reminder-help">Laisser vide pour désactiver le rappel.</p>
                 <label htmlFor="template-cancellation">Permettre l’annulation jusqu’à X h avant le cours</label>
                 <input
                     id="template-cancellation"
@@ -272,10 +273,15 @@ export function CourseTemplateForm({
                     required
                 />
             </fieldset>
-            <div className="form_actions">
-                <button className="btn btn-medium" disabled={busy}>
+            <div className={onDelete ? 'form_actions sidepanel_actions' : 'form_actions'}>
+                <button className="btn btn-medium" disabled={busy || deleting}>
                     {busy ? 'Enregistrement…' : course ? 'Enregistrer les modifications' : 'Créer le cours'}
                 </button>
+                {onDelete && (
+                    <button type="button" className="btn btn-medium danger" disabled={busy || deleting} onClick={onDelete}>
+                        Supprimer le cours
+                    </button>
+                )}
                 {onCancel && (
                     <button type="button" className="btn btn-medium secondary" disabled={busy} onClick={onCancel}>
                         Annuler

@@ -1,11 +1,14 @@
+import { buildAdminInsights } from '@/lib/admin-insights'
 import pdfFontUrl from '@/assets/fonts/NotoSansJP-Regular.otf?url'
+import headingFontUrl from '@/assets/fonts/BodoniModa-Regular.ttf?url'
+import logoSvg from '@/assets/logo-lesage.svg?raw'
 import { agendaPeriod } from '../../lib/agenda-period'
 import { slotOccurrences, type SlotRecurrence } from '../../lib/slot-recurrence'
 import { createStudentNote } from '../../lib/student-notes'
-import { isAttestedSession } from '../../lib/student-attendance'
+import { attendanceFilename, isAttestedSession } from '../../lib/student-attendance'
 import { sourceCatalogue, remaining, validateSlot, mutateBooking, type State, type Person, type Course } from './store'
-async function readPdfFont() {
-    const response = await fetch(pdfFontUrl)
+async function readPdfFont(url = pdfFontUrl) {
+    const response = await fetch(url)
     if (!response.ok) throw Error('Police PDF indisponible.')
     return response.arrayBuffer()
 }
@@ -62,6 +65,9 @@ export function hydrate(state: State) {
         }))
     }
     return state as State & { people: Person[]; courses: Course[] }
+}
+function countStudentNotes(state: State, studentId: string) {
+    return state.studentNotes?.filter((note) => note.studentId === studentId).length ?? 0
 }
 function studentFor(state: State, entitlementId: string) {
     const userId = state.entitlements.find((e) => e.id === entitlementId)?.userId ?? studentId
@@ -154,6 +160,7 @@ export function calendarSlots(state: State, studentView = false) {
                     attendance: b.attendance as 'UNMARKED' | 'PRESENT' | 'ABSENT',
                     phone: person.phone,
                     bookingId: b.id,
+                    notesCount: countStudentNotes(state, person.id),
                     teacherId: b.teacherId ?? null,
                     teacher: displayTeacher(state, dataTeacherName(state, b.teacherId)),
                     entitlementId: b.entitlementId,
@@ -192,6 +199,7 @@ export function adminProps(state: State) {
         .map((p) => ({
             ...p,
             name: `${p.firstName} ${p.lastName.toLocaleUpperCase('fr-FR')}`,
+            notesCount: countStudentNotes(state, p.id),
             lastBookingAt:
                 state.bookings
                     .filter((b) => studentFor(state, b.entitlementId)?.id === p.id)
@@ -211,6 +219,7 @@ export function adminProps(state: State) {
                             endsAt: b.endsAt,
                             status: b.status,
                             attendance: b.attendance,
+                            teacher: displayTeacher(state, dataTeacherName(state, b.teacherId)),
                         })),
                 })),
         }))
@@ -332,6 +341,7 @@ export function teacherSessions(state: State, date: string, next = false) {
                     const course = data.courses.find((course) => course.id === entitlement.courseId)
                     return {
                         bookingId: booking.id,
+                        notesCount: countStudentNotes(state, person.id),
                         sessionNumber:
                             1 +
                             state.bookings.filter(
@@ -406,6 +416,23 @@ export async function adminRequest(state: State, url: URL, init?: RequestInit): 
     const method = init?.method ?? 'GET'
     const body = JSON.parse(String(init?.body ?? '{}')) as Payload
     const path = url.pathname
+    if (path === '/api/admin/insights') {
+        const enrollments = state.entitlements.map((entitlement) => ({
+            ...entitlement,
+            userId: entitlement.userId ?? studentId,
+        }))
+        const byEntitlement = new Map(enrollments.map((entitlement) => [entitlement.id, entitlement]))
+        return buildAdminInsights({
+            people: data.people,
+            courses: data.courses,
+            enrollments,
+            slots: state.slots,
+            bookings: state.bookings.flatMap((booking) => {
+                const entitlement = byEntitlement.get(booking.entitlementId)
+                return entitlement ? [{ ...booking, userId: entitlement.userId, courseId: entitlement.courseId }] : []
+            }),
+        })
+    }
     if (path === '/api/teacher/sessions')
         return teacherSessions(state, url.searchParams.get('date') ?? '', url.searchParams.get('next') === '1')
     if (path === '/api/teacher/student-notes') {
@@ -714,20 +741,27 @@ export async function adminRequest(state: State, url: URL, init?: RequestInit): 
         return person
     }
     if (path === '/api/admin/students/attendance') {
-        const student = data.people.find((person) => person.id === url.searchParams.get('studentId') && person.role === 'STUDENT')
-        if (!student) return Response.json({ error: 'Étudiant introuvable.' }, { status: 404 })
+        const studentId = url.searchParams.get('studentId')
+        const entitlementId = url.searchParams.get('entitlementId')
+        if (!studentId || !entitlementId)
+            return Response.json({ error: 'Étudiant ou cours manquant.' }, { status: 400 })
+        const entitlement = state.entitlements.find((entry) => entry.id === entitlementId)
+        const student = entitlement && studentFor(state, entitlement.id)
+        if (!entitlement || student?.id !== studentId || student.role !== 'STUDENT')
+            return Response.json({ error: 'Cours de l’étudiant introuvable.' }, { status: 404 })
         const { createAttendancePdf } = await import('@/lib/agenda-pdf')
         const sessions = state.bookings
-            .filter((booking) => isAttestedSession(booking) && studentFor(state, booking.entitlementId)?.id === student.id)
+            .filter((booking) => booking.entitlementId === entitlement.id && isAttestedSession(booking))
             .map((booking) => ({
-                course: booking.course,
                 startsAt: new Date(booking.date),
                 endsAt: new Date(booking.endsAt),
             }))
             .sort((a, b) => +a.startsAt - +b.startsAt)
-        const bytes = await createAttendancePdf(student, sessions, await readPdfFont())
+        const [bodyFont, headingFont] = await Promise.all([readPdfFont(), readPdfFont(headingFontUrl)])
+        const bytes = await createAttendancePdf(student, entitlement.course, sessions, { bodyFont, headingFont, logoSvg })
+        const filename = attendanceFilename(entitlement.course, `${student.lastName} ${student.firstName}`)
         return new Response(new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' }), {
-            headers: { 'Content-Disposition': 'attachment; filename="feuille-emargement.pdf"' },
+            headers: { 'Content-Disposition': `attachment; filename="${filename}"` },
         })
     }
     if (path === '/api/admin/agenda/export') {

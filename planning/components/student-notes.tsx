@@ -11,14 +11,18 @@ const noteDate = new Intl.DateTimeFormat('fr-FR', {
 export default function StudentNotes({
     bookingId,
     studentName,
+    notesCount,
     readOnly = false,
 }: {
     bookingId: string
     studentName: string
+    notesCount: number
     readOnly?: boolean
 }) {
     const [open, setOpen] = useState(false)
     const [loading, setLoading] = useState(false)
+    const [loadedCount, setLoadedCount] = useState<number>()
+    const count = loadedCount ?? notesCount
     const panelId = useId()
 
     function toggleNotes() {
@@ -32,19 +36,25 @@ export default function StudentNotes({
             <button
                 className="btn teacher_student_notes_toggle"
                 type="button"
-                aria-label={`${open ? 'Fermer les notes de suivi' : 'Notes de suivi'} de ${studentName}`}
+                aria-label={`${open ? 'Fermer les notes de suivi' : 'Notes de suivi'} (${count}) de ${studentName}`}
                 aria-expanded={open}
                 aria-controls={panelId}
                 aria-busy={loading}
                 onClick={toggleNotes}
             >
-                <span>Notes de suivi</span>
+                <span>Notes de suivi ({count})</span>
                 {loading && <span className="teacher_student_notes_loader" aria-hidden="true" />}
                 {open && <span aria-hidden="true">×</span>}
             </button>
             <div id={panelId} hidden={!open}>
                 {open && (
-                    <NoteThread key={bookingId} bookingId={bookingId} readOnly={readOnly} onLoadingChange={setLoading} />
+                    <NoteThread
+                        key={bookingId}
+                        bookingId={bookingId}
+                        readOnly={readOnly}
+                        onLoadingChange={setLoading}
+                        onCountChange={setLoadedCount}
+                    />
                 )}
             </div>
         </div>
@@ -55,10 +65,12 @@ function NoteThread({
     bookingId,
     readOnly,
     onLoadingChange,
+    onCountChange,
 }: {
     bookingId: string
     readOnly: boolean
     onLoadingChange: (loading: boolean) => void
+    onCountChange: (count: number) => void
 }) {
     const [notes, setNotes] = useState<StudentNote[] | null>(null)
     const [draft, setDraft] = useState('')
@@ -77,7 +89,10 @@ function NoteThread({
                 })
                 if (!response.ok) throw Error()
                 const history: StudentNote[] = await response.json()
-                if (!controller.signal.aborted) setNotes(history)
+                if (!controller.signal.aborted) {
+                    setNotes(history)
+                    onCountChange(history.length)
+                }
             } catch {
                 if (!controller.signal.aborted) setLoadError(true)
             } finally {
@@ -86,12 +101,12 @@ function NoteThread({
         }
         void load()
         return () => controller.abort()
-    }, [bookingId, onLoadingChange])
+    }, [bookingId, onCountChange, onLoadingChange])
 
     async function addNote(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
         const text = draft.trim()
-        if (readOnly || !text || saving) return
+        if (readOnly || !notes || !text || saving) return
         setSaving(true)
         setSaveError('')
         try {
@@ -102,7 +117,8 @@ function NoteThread({
             })
             if (!response.ok) throw Error()
             const note: StudentNote = await response.json()
-            setNotes((current) => [note, ...(current ?? [])])
+            setNotes([note, ...notes])
+            onCountChange(notes.length + 1)
             setDraft('')
         } catch {
             setSaveError('Impossible d’enregistrer la note. Réessayez.')

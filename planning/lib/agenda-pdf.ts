@@ -1,5 +1,5 @@
 import { formatCourseName } from './course-name.js'
-import { PDFDocument, rgb, type PDFPage, type PDFFont } from 'pdf-lib'
+import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { courseLevels, type CourseLevel } from './course-levels.js'
 import { parisDate } from './agenda-period.js'
@@ -192,61 +192,112 @@ export async function createAgendaPdf(
     return document.save()
 }
 
+type AttendancePdfAssets = {
+    bodyFont: Uint8Array | ArrayBuffer
+    headingFont: Uint8Array | ArrayBuffer
+    logoSvg: string
+}
+
 export async function createAttendancePdf(
     student: { firstName: string; lastName: string },
-    sessions: { course: string; startsAt: Date; endsAt: Date }[],
-    fontBytes: Uint8Array | ArrayBuffer,
+    course: string,
+    sessions: { startsAt: Date; endsAt: Date }[],
+    assets: AttendancePdfAssets,
 ) {
-    const { document, font } = await createDocument(fontBytes)
-    const name = `${student.firstName} ${student.lastName}`
-    document.setTitle('Feuille d’émargement — École Lesage')
+    const { document, font } = await createDocument(assets.bodyFont)
+    const heading = await document.embedFont(assets.headingFont, { subset: true })
+    const dateFont = await document.embedFont(StandardFonts.Helvetica)
+    const logoPath = assets.logoSvg.match(/<path\b[^>]*\sd="([^"]+)"/)?.[1]
+    if (!logoPath) throw Error('Logo École Lesage indisponible.')
+
+    const title = 'Feuille d’émargement'
+    const studentName = `${student.firstName} ${student.lastName.toLocaleUpperCase('fr-FR')}`
+    document.setTitle(`${title} — École Lesage`)
     const width = 595.28
     const height = 841.89
     const margin = 42
     const contentWidth = width - 2 * margin
+    const logoHeight = 38 * 0.9
+    const fieldValueSize = 12
     let page!: PDFPage
     let y = 0
 
-    function text(value: string, size: number, color = ink) {
-        for (const row of wrap(value, font, size, contentWidth)) {
-            page.drawText(row, { x: margin, y, size, font, color })
+    function text(value: string, size: number, color = ink, face = font) {
+        for (const row of wrap(value, face, size, contentWidth)) {
+            page.drawText(row, { x: margin, y, size, font: face, color })
             y -= size + 5
         }
     }
-    function addPage() {
-        page = document.addPage([width, height])
-        y = height - 44
-        text('ÉCOLE LESAGE', 10, muted)
-        y -= 10
-        text('Feuille d’émargement', 22)
-        text(name, 13)
-        text(`${sessions.length} séance${sessions.length === 1 ? '' : 's'} avec présence confirmée · Horaires de Paris`, 10, muted)
-        y -= 22
-    }
 
-    addPage()
-    for (const session of sessions) {
-        const dates = `${attendanceDate.format(session.startsAt)} · ${attendanceTime.format(session.startsAt)} – ${attendanceTime.format(session.endsAt)} · Présent`
-        const courseName = formatCourseName(session.course)
-        const lines = wrap(courseName, font, 11, contentWidth)
-        const rowHeight = lines.length * 16 + 36
-        if (y - rowHeight < margin) addPage()
-        text(courseName, 11)
-        text(dates, 10, muted)
+    function separator() {
         page.drawLine({
             start: { x: margin, y: y + 2 },
             end: { x: width - margin, y: y + 2 },
             color: line,
             thickness: 0.5,
         })
-        y -= 19
+    }
+
+    function field(label: string, value: string) {
+        text(label, 10)
+        y -= 7.5
+        text(value, fieldValueSize, muted)
+        separator()
+        y -= 18
+    }
+
+    function addPage(first = false) {
+        page = document.addPage([width, height])
+        page.drawRectangle({ x: 0, y: 0, width, height, color: rgb(1, 1, 1) })
+        const top = height - margin
+        page.drawSvgPath(logoPath!, { x: margin, y: top, scale: 0.9, color: ink })
+        page.drawText('École Lesage', { x: margin + 39, y: top - 23, font: heading, size: 19, color: ink })
+
+        // 100 CSS pixels correspond to 75 PDF points.
+        const titleSize = first ? 24 : 16
+        y = top - logoHeight - (first ? 75 : 28) - titleSize
+        text(title, titleSize, ink, heading)
+        y -= 12
+    }
+
+    addPage(true)
+    field('Étudiant', studentName)
+    field('Cours', formatCourseName(course))
+    text('Séances effectuées', 10)
+    y -= 7.5
+
+    for (const session of sessions) {
+        const dates = `${attendanceDate.format(session.startsAt)} - ${attendanceTime.format(session.startsAt)} à ${attendanceTime.format(session.endsAt)}`
+        if (y - 36 < margin) addPage()
+        page.drawSvgPath('M0 9h26M18 1l8 8-8 8', {
+            x: margin,
+            y: y + 8,
+            scale: 0.55,
+            borderColor: ink,
+            borderWidth: 1,
+        })
+        // Use the font's glyph advances so PDF viewers don't space the date's digits at full width.
+        let x = margin + 23
+        for (const character of dates) {
+            if (character !== ' ') page.drawText(character, { x, y, font, size: fieldValueSize, color: muted })
+            x += font.widthOfTextAtSize(character, fieldValueSize)
+        }
+        y -= 22
     }
     if (sessions.length) {
-        if (y - 150 < margin) addPage()
-        text('Attestation de l’étudiant', 13)
-        text('Je soussigné(e) atteste avoir assisté aux séances figurant sur cette feuille d’émargement.', 10)
+        const statement = `Je soussigné(e) ${studentName} atteste avoir assisté aux séances figurant sur cette feuille d’émargement.`
+        const attestationGap = 75
+        const attestationSize = 18
+        const signatureGap = 22.5
+        const statementLines = wrap(statement, font, 10, contentWidth).length
+        const attestationSpace = attestationGap + attestationSize + 5 + statementLines * 15 + 8 + 30 + signatureGap + 60
+        if (y - attestationSpace < margin) addPage()
+        y -= attestationGap
+        text('Attestation de l’étudiant', attestationSize, ink, heading)
+        text(statement, 10)
         y -= 8
         text('Date : ____________________', 10)
+        y -= signatureGap
         text('Signature de l’étudiant', 10)
         page.drawRectangle({ x: margin, y: y - 60, width: 250, height: 60, borderColor: line, borderWidth: 1 })
     } else {
@@ -258,7 +309,7 @@ export async function createAttendancePdf(
         current.drawText(`Édité le ${generated} · Page ${index + 1} / ${pages.length}`, {
             x: margin,
             y: 24,
-            font,
+            font: dateFont,
             size: 8,
             color: muted,
         })
