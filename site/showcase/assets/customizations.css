@@ -1,5 +1,23 @@
 @import url("./platform/contact-form.css");
 @import url("./platform/cta.css");
+
+body {
+  isolation: isolate;
+}
+body::before {
+  content: "";
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  width: clamp(72px, 13vw, 180px);
+  aspect-ratio: 1;
+  background: url("./images/brand/logo-lesage.svg") center / contain no-repeat;
+  filter: brightness(0);
+  opacity: 0.06;
+  pointer-events: none;
+  z-index: -1;
+}
+
 @font-face {
   font-family: "Manrope";
   font-style: normal;
