@@ -1,4 +1,4 @@
-import { readPdfFont } from '../../../../pdf-font.js'
+import { readAttendancePdfAssets } from '../../../../pdf-font.js'
 import { requireRole } from '../../../../../lib/auth.js'
 import { db } from '../../../../../lib/db.js'
 import { agendaPeriod } from '../../../../../lib/agenda-period.js'
@@ -19,12 +19,12 @@ export async function GET(req: Request) {
         const slots = await db.slot.findMany({
             where: { startsAt: { lt: period.to }, endsAt: { gt: period.from } },
             include: {
-                course: true,
-                teacher: { select: { firstName: true, lastName: true } },
                 bookings: {
                     where: { status: { in: ['BOOKED', 'COMPLETED'] } },
                     select: {
-                        user: { select: { firstName: true, lastName: true, email: true, phone: true, language: true } },
+                        user: { select: { firstName: true, lastName: true } },
+                        course: { select: { name: true } },
+                        teacher: { select: { firstName: true, lastName: true } },
                     },
                     orderBy: [{ user: { lastName: 'asc' } }, { user: { firstName: 'asc' } }],
                 },
@@ -33,21 +33,18 @@ export async function GET(req: Request) {
         })
         const bytes = await createAgendaPdf(
             slots.map((slot) => ({
-                id: slot.id,
                 startsAt: slot.startsAt,
                 endsAt: slot.endsAt,
-                course: slot.title || 'Séance',
-                level: slot.course?.level ?? null,
-                teacher: slot.teacher
-                    ? `${slot.teacher.firstName} ${slot.teacher.lastName.toLocaleUpperCase('fr-FR')}`
-                    : null,
-                capacity: slot.capacity,
                 blocked: slot.blocked,
-                students: slot.bookings.map((booking) => booking.user),
+                students: slot.bookings.map(({ user, course, teacher }) => ({
+                    ...user,
+                    course: course.name,
+                    teacher: teacher ? `${teacher.firstName} ${teacher.lastName.toLocaleUpperCase('fr-FR')}` : null,
+                })),
             })),
             period,
             mode,
-            await readPdfFont(),
+            await readAttendancePdfAssets(),
         )
         return new Response(Buffer.from(bytes), {
             headers: {

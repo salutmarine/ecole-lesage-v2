@@ -1,5 +1,5 @@
 export function isActiveStudent(
-    entitlements: { status: string; remaining: number; expiresAt: string; purchaseDate: string }[],
+    entitlements: { status: string; remaining: number; expiresAt: Date | string; purchaseDate: Date | string }[],
     now = new Date(),
 ) {
     return entitlements.some(

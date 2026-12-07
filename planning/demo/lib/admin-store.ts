@@ -417,7 +417,7 @@ export async function adminRequest(state: State, url: URL, init?: RequestInit): 
     const body = JSON.parse(String(init?.body ?? '{}')) as Payload
     const path = url.pathname
     if (path === '/api/admin/insights') {
-        const enrollments = state.entitlements.map((entitlement) => ({
+        const enrollments = remaining(state).map((entitlement) => ({
             ...entitlement,
             userId: entitlement.userId ?? studentId,
         }))
@@ -771,16 +771,23 @@ export async function adminRequest(state: State, url: URL, init?: RequestInit): 
         const slots = state.slots
             .filter((s) => new Date(s.startsAt) < period.to && new Date(s.endsAt) > period.from)
             .map((s) => ({
-                ...s,
-                course: s.title || s.course,
-                level: s.level ?? null,
+                blocked: s.blocked,
                 startsAt: new Date(s.startsAt),
                 endsAt: new Date(s.endsAt),
                 students: state.bookings
                     .filter((b) => b.slotId === s.id && ['BOOKED', 'COMPLETED'].includes(b.status))
-                    .map((b) => studentFor(state, b.entitlementId)!),
+                    .flatMap((b) => {
+                        const student = studentFor(state, b.entitlementId)
+                        return student ? [{
+                            firstName: student.firstName,
+                            lastName: student.lastName,
+                            course: b.course,
+                            teacher: displayTeacher(state, dataTeacherName(state, b.teacherId)),
+                        }] : []
+                    }),
             }))
-        const bytes = await createAgendaPdf(slots, period, mode, await readPdfFont())
+        const [bodyFont, headingFont] = await Promise.all([readPdfFont(), readPdfFont(headingFontUrl)])
+        const bytes = await createAgendaPdf(slots, period, mode, { bodyFont, headingFont, logoSvg })
         return new Response(new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' }), {
             headers: {
                 'Content-Type': 'application/pdf',

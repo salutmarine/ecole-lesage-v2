@@ -798,25 +798,94 @@ label {
 
 .insights_metrics {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-    gap: 12px;
-    margin: 0;
+    gap: 14px;
+    container: insights-metrics / inline-size;
+}
 
-    > div {
-        padding: 18px;
+.insights_metrics_row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+
+    > div,
+    > button {
+        position: relative;
+        display: grid;
+        align-content: start;
+        row-gap: 6px;
+        min-width: 0;
+        padding: 18px 20px;
         border: 1px solid var(--line);
         border-radius: 8px;
         background: var(--surface);
+        color: inherit;
+        text-align: left;
+        font: inherit;
     }
 
-    dt {
+    > button {
+        padding-right: 42px;
+        background: #edf3fa;
+        color: var(--primary);
+        cursor: pointer;
+
+        &:hover {
+            background: var(--session-blue-background);
+            border-color: var(--primary);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--primary);
+            outline-offset: 2px;
+        }
+
+        .planning-arrow {
+            position: absolute;
+            top: 20px;
+            right: 16px;
+            margin: 0;
+        }
+    }
+
+    span {
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    strong {
+        grid-row: 1;
+        font: 400 clamp(29px, 5cqi, 42px)/1 var(--heading-font);
+    }
+
+    small {
         color: var(--text-subtle);
-        font-size: 12px;
+        font-size: 11px;
+        line-height: 1.4;
+    }
+}
+
+.insights_metrics_activity {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container insights-metrics (max-width: 860px) {
+    .insights_metrics_row:not(.insights_metrics_activity) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container insights-metrics (max-width: 510px) {
+    .insights_metrics_row,
+    .insights_metrics_row:not(.insights_metrics_activity) {
+        grid-template-columns: 1fr;
     }
 
-    dd {
-        margin: 8px 0 0;
-        font: 400 30px/1.1 var(--heading-font);
+    .insights_metrics_row {
+        > div,
+        > button {
+            padding-block: 14px;
+        }
     }
 }
 
@@ -920,14 +989,11 @@ label {
     }
 }
 
-.insights_ranked_label,
-.insights_teachers ul > li {
+.insights_ranked_label {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     gap: 12px;
-}
-.insights_ranked_label {
     margin-bottom: 6px;
 }
 
@@ -992,8 +1058,43 @@ label {
         text-align: left;
     }
 
-    tbody th {
-        font-weight: 400;
+    tbody tr {
+        cursor: pointer;
+
+        &:hover,
+        &:focus-within {
+            background: var(--paper);
+        }
+    }
+
+    button {
+        padding: 0;
+        border: 0;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+}
+
+.insights_course_level {
+    margin-bottom: 12px;
+}
+
+.insights_student_list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    > li {
+        padding: 10px 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    ul {
+        margin-top: 6px;
+        padding-left: 20px;
     }
 }
 

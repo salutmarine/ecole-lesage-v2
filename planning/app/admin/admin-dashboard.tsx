@@ -3,6 +3,7 @@ import { apiFetch } from '@/lib/client-api'
 import { formatCourseName } from '@/lib/course-name'
 import DatePicker from '@/components/date-picker'
 import { useEffect, useState, type ReactNode } from 'react'
+import PlanningArrow from '@/components/planning-arrow'
 import SidePanel from '@/components/side-panel'
 import StudentNotes from '@/components/student-notes'
 import Toast, { ToastMessage } from '@/components/toast'
@@ -80,9 +81,7 @@ function SessionCourse({ name, level }: { name: string; level?: CourseLevel }) {
     return (
         <div className="slot_student_course_heading">
             <span className="text_detail">
-                <svg className="planning-arrow" viewBox="0 0 28 18" fill="none" aria-hidden="true">
-                    <path d="M0 9h26M18 1l8 8-8 8" stroke="currentColor" strokeWidth="1" />
-                </svg>
+                <PlanningArrow />
                 {formatCourseName(name)}
             </span>
             {level && (
@@ -238,6 +237,12 @@ export default function AdminDashboard({
         [message, setMessage] = useState(''),
         [busy, setBusy] = useState(false),
         [student, setStudent] = useState<Student | null>(null)
+    function openStudentProfile(person: Student) {
+        setEditingStudent(false)
+        setStudentError('')
+        setStudent(person)
+    }
+
     const nextStudentSession = student && nextBooking(student)
     const [start, setStart] = useState(''),
         [capacity, setCapacity] = useState(12)
@@ -799,7 +804,13 @@ export default function AdminDashboard({
                             <AgendaExport />
                         </div>
                     )}
-                    {section === 'insights' && <InsightsDashboard />}
+                    {section === 'insights' && (
+                        <InsightsDashboard courses={courses} onOpenStudent={(id) => {
+                            const person = students.find((student) => student.id === id)
+                            if (person) openStudentProfile(person)
+                            return Boolean(person)
+                        }} />
+                    )}
                     {section === 'students' && (
                         <section aria-labelledby="student-directory-title">
                             <DirectoryHeader
@@ -845,11 +856,7 @@ export default function AdminDashboard({
                                                     type="button"
                                                     className="directory_row people_directory_row"
                                                     aria-haspopup="dialog"
-                                                    onClick={() => {
-                                                        setStudent(person)
-                                                        setEditingStudent(false)
-                                                        setStudentError('')
-                                                    }}
+                                                    onClick={() => openStudentProfile(person)}
                                                 >
                                                     <span className="people_directory_details">
                                                         <strong>{person.lastName.toLocaleUpperCase('fr-FR')} {person.firstName}</strong>
@@ -1548,200 +1555,195 @@ export default function AdminDashboard({
                         ).toLocaleString('fr-FR')}{' '}
                         h · {selected.teacher || 'Professeur à définir'}
                     </p>
-                    <hr className="subtle_rule" />
-                    <h3>
-                        Étudiants de la séance –{' '}
-                        {selected.reserved >= selected.capacity
-                            ? 'Complet'
-                            : `${selected.reserved}/${selected.capacity}`}
-                    </h3>
-                    <div className="field_spacing">
-                        <button
-                            className="btn btn_add"
-                            type="button"
-                            disabled={busy || !canAdd}
-                            aria-expanded={studentSearchOpen}
-                            aria-controls="slot-student-search"
-                            onClick={() => setStudentSearchOpen((open) => !open)}
-                        >
-                            Ajouter un étudiant
-                        </button>
-                        {!canAdd && (
-                            <p className="muted">
-                                <br />
-                                Ajout impossible : ce créneau est passé, bloqué ou complet.
-                            </p>
-                        )}
-                        {studentSearchOpen && canAdd && (
-                            <div id="slot-student-search" className="slot_student_search">
-                                <label htmlFor="booking-student-search">Rechercher un étudiant</label>
-                                <input
-                                    id="booking-student-search"
-                                    type="search"
-                                    placeholder="Nom ou adresse email"
-                                    autoFocus
-                                    value={studentSearch}
-                                    disabled={busy}
-                                    onChange={(event) => setStudentSearch(event.target.value)}
-                                />
-                                <p className="muted">
-                                    Cliquez sur un étudiant pour l’ajouter. Une séance de son cours acheté sera utilisée.
-                                </p>
-                                <div className="slot_student_results" aria-label="Étudiants disponibles" aria-busy={busy}>
-                                    {matchingStudents.map(({ student, entitlement }) => (
-                                        <button
-                                            key={entitlement.id}
-                                            className="slot_student_result"
-                                            type="button"
-                                            disabled={busy}
-                                            aria-label={`Ajouter ${student.name} au cours`}
-                                            onClick={() => addStudent(entitlement.id)}
-                                        >
-                                            <span className="slot_student_result_details">
-                                                <strong>{student.name}</strong>
-                                                <small>
-                                                    {formatCourseName(entitlement.course)} ·{' '}
-                                                    {
-                                                        courseLevels[
-                                                            courses.find((course) => course.id === entitlement.courseId)
-                                                                ?.level ?? 'INITIATION'
-                                                        ]
-                                                    }{' '}
-                                                    · {entitlement.remaining}{' '}
-                                                    {entitlement.remaining > 1 ? 'séances restantes' : 'séance restante'}
-                                                </small>
-                                            </span>
-                                            <span className="slot_student_result_add" aria-hidden="true" />
-                                        </button>
-                                    ))}
-                                </div>
-                                {matchingStudents.length === 0 && (
-                                    <p className="muted" role="status">
-                                        {eligible.length === 0
-                                            ? 'Aucun étudiant ne dispose de séances valides.'
-                                            : 'Aucun étudiant ne correspond à votre recherche.'}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                    {selected.students?.length ? (
-                        <ul className="session_student_list directory_list" aria-label="Étudiants inscrits">
-                            {selected.students.map((student) => {
-                                const profile = students.find((item) => item.id === student.id)
-                                const entitlement = profile?.entitlements.find(
-                                    (item) => item.id === student.entitlementId,
-                                )
-                                const courseName = entitlement?.course ?? student.course
-                                const level =
-                                    courses.find((course) => course.id === entitlement?.courseId)?.level ?? student.level
-                                const precedingSessions = entitlement?.bookings.filter(
-                                    (booking) =>
-                                        booking.id !== student.bookingId &&
-                                        booking.status !== 'CANCELLED' &&
-                                        new Date(booking.startsAt) < new Date(selected.startsAt),
-                                ).length ?? 0
-
-                                return (
-                                    <li key={student.bookingId}>
-                                        <div className="session_student_row">
-                                            <div className="people_directory_details">
-                                                <div className="session_student_heading">
-                                                    <button
-                                                        type="button"
-                                                        className="student_profile_link"
-                                                        disabled={busy}
-                                                        onClick={() => {
-                                                            if (!profile) return
-                                                            setSelected(null)
-                                                            setStudent(profile)
-                                                            setEditingStudent(false)
-                                                            setStudentError('')
-                                                        }}
-                                                    >
-                                                        <strong>{student.name}</strong>
-                                                    </button>
-                                                    {student.attendance && (
-                                                        <span
-                                                            className="badge"
-                                                            data-tone={
-                                                                student.attendance === 'ABSENT'
-                                                                    ? 'danger'
-                                                                    : student.attendance === 'UNMARKED'
-                                                                      ? 'neutral'
-                                                                      : undefined
-                                                            }
-                                                        >
-                                                            {
-                                                                {
-                                                                    PRESENT: 'Présent',
-                                                                    ABSENT: 'Absent',
-                                                                    UNMARKED: 'Non pointé',
-                                                                }[student.attendance]
-                                                            }
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="session_student_course">
-                                                    <span>
-                                                        {courseName && formatCourseName(courseName)}
-                                                        {entitlement && ` (${precedingSessions + 1}/${entitlement.total})`}
-                                                    </span>
-                                                    {level && (
-                                                        <span className="badge" data-level={level}>
-                                                            {courseLevels[level]}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <span>
-                                                    {student.teacher
-                                                        ? `Avec ${student.teacher}`
-                                                        : 'Professeur à définir'}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <StudentNotes
-                                            bookingId={student.bookingId}
-                                            studentName={student.name}
-                                            notesCount={student.notesCount}
-                                            readOnly
-                                        />
-                                        {student.status === 'BOOKED' && (
-                                            <BookingActions
-                                                compact
-                                                bookingId={student.bookingId}
-                                                currentSlotId={selected.id}
-                                                currentEntitlementId={student.entitlementId}
-                                                currentTeacherId={student.teacherId}
-                                                teacherOptions={teachers}
-                                                courseOptions={profile?.entitlements
-                                                    .filter(
-                                                        (ent) =>
-                                                            ent.id === student.entitlementId ||
-                                                            (ent.status === 'ACTIVE' &&
-                                                                ent.remaining > 0 &&
-                                                                new Date(ent.expiresAt) > new Date()),
-                                                    )
-                                                    .map((ent) => ({
-                                                        id: ent.id,
-                                                        course: ent.course,
-                                                        level: courses.find((course) => course.id === ent.courseId)?.level,
-                                                    }))}
-                                                busy={busy}
-                                                onBusyChange={setBusy}
-                                                onNotify={notify}
-                                                onMoved={(moved) => updateIndividualBooking(student.bookingId, moved)}
-                                                onCancelled={() => updateIndividualBooking(student.bookingId)}
+                    {!selected.hiddenFromStudents && (
+                        <>
+                            <hr className="subtle_rule" />
+                            <h3>
+                                Étudiants de la séance – {selected.reserved}/{selected.capacity}
+                            </h3>
+                            {canAdd && (
+                                <div className="field_spacing">
+                                    <button
+                                        className="btn btn_add"
+                                        type="button"
+                                        disabled={busy}
+                                        aria-expanded={studentSearchOpen}
+                                        aria-controls="slot-student-search"
+                                        onClick={() => setStudentSearchOpen((open) => !open)}
+                                    >
+                                        Ajouter un étudiant
+                                    </button>
+                                    {studentSearchOpen && (
+                                        <div id="slot-student-search" className="slot_student_search">
+                                            <label htmlFor="booking-student-search">Rechercher un étudiant</label>
+                                            <input
+                                                id="booking-student-search"
+                                                type="search"
+                                                placeholder="Nom ou adresse email"
+                                                autoFocus
+                                                value={studentSearch}
+                                                disabled={busy}
+                                                onChange={(event) => setStudentSearch(event.target.value)}
                                             />
-                                        )}
-                                    </li>
-                                )
-                            })}
-                        </ul>
-                    ) : (
-                        <p className="muted">Aucun étudiant inscrit à cette séance.</p>
+                                            <p className="muted">
+                                                Cliquez sur un étudiant pour l’ajouter. Une séance de son cours acheté sera utilisée.
+                                            </p>
+                                            <div className="slot_student_results" aria-label="Étudiants disponibles" aria-busy={busy}>
+                                                {matchingStudents.map(({ student, entitlement }) => (
+                                                    <button
+                                                        key={entitlement.id}
+                                                        className="slot_student_result"
+                                                        type="button"
+                                                        disabled={busy}
+                                                        aria-label={`Ajouter ${student.name} au cours`}
+                                                        onClick={() => addStudent(entitlement.id)}
+                                                    >
+                                                        <span className="slot_student_result_details">
+                                                            <strong>{student.name}</strong>
+                                                            <small>
+                                                                {formatCourseName(entitlement.course)} ·{' '}
+                                                                {
+                                                                    courseLevels[
+                                                                        courses.find((course) => course.id === entitlement.courseId)
+                                                                            ?.level ?? 'INITIATION'
+                                                                    ]
+                                                                }{' '}
+                                                                · {entitlement.remaining}{' '}
+                                                                {entitlement.remaining > 1 ? 'séances restantes' : 'séance restante'}
+                                                            </small>
+                                                        </span>
+                                                        <span className="slot_student_result_add" aria-hidden="true" />
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            {matchingStudents.length === 0 && (
+                                                <p className="muted" role="status">
+                                                    {eligible.length === 0
+                                                        ? 'Aucun étudiant ne dispose de séances valides.'
+                                                        : 'Aucun étudiant ne correspond à votre recherche.'}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                            {selected.students?.length ? (
+                                <ul className="session_student_list directory_list" aria-label="Étudiants inscrits">
+                                    {selected.students.map((student) => {
+                                        const profile = students.find((item) => item.id === student.id)
+                                        const entitlement = profile?.entitlements.find(
+                                            (item) => item.id === student.entitlementId,
+                                        )
+                                        const courseName = entitlement?.course ?? student.course
+                                        const level =
+                                            courses.find((course) => course.id === entitlement?.courseId)?.level ?? student.level
+                                        const precedingSessions = entitlement?.bookings.filter(
+                                            (booking) =>
+                                                booking.id !== student.bookingId &&
+                                                booking.status !== 'CANCELLED' &&
+                                                new Date(booking.startsAt) < new Date(selected.startsAt),
+                                        ).length ?? 0
+
+                                        return (
+                                            <li key={student.bookingId}>
+                                                <div className="session_student_row">
+                                                    <div className="people_directory_details">
+                                                        <div className="session_student_heading">
+                                                            <button
+                                                                type="button"
+                                                                className="student_profile_link"
+                                                                disabled={busy}
+                                                                onClick={() => {
+                                                                    if (!profile) return
+                                                                    setSelected(null)
+                                                                    openStudentProfile(profile)
+                                                                }}
+                                                            >
+                                                                <strong>{student.name}</strong>
+                                                            </button>
+                                                            {student.attendance && (
+                                                                <span
+                                                                    className="badge"
+                                                                    data-tone={
+                                                                        student.attendance === 'ABSENT'
+                                                                            ? 'danger'
+                                                                            : student.attendance === 'UNMARKED'
+                                                                              ? 'neutral'
+                                                                              : undefined
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        {
+                                                                            PRESENT: 'Présent',
+                                                                            ABSENT: 'Absent',
+                                                                            UNMARKED: 'Non pointé',
+                                                                        }[student.attendance]
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <div className="session_student_course">
+                                                            <span>
+                                                                {courseName && formatCourseName(courseName)}
+                                                                {entitlement && ` (${precedingSessions + 1}/${entitlement.total})`}
+                                                            </span>
+                                                            {level && (
+                                                                <span className="badge" data-level={level}>
+                                                                    {courseLevels[level]}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span>
+                                                            {student.teacher
+                                                                ? `Avec ${student.teacher}`
+                                                                : 'Professeur à définir'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <StudentNotes
+                                                    bookingId={student.bookingId}
+                                                    studentName={student.name}
+                                                    notesCount={student.notesCount}
+                                                    readOnly
+                                                />
+                                                {student.status === 'BOOKED' && (
+                                                    <BookingActions
+                                                        compact
+                                                        bookingId={student.bookingId}
+                                                        currentSlotId={selected.id}
+                                                        currentEntitlementId={student.entitlementId}
+                                                        currentTeacherId={student.teacherId}
+                                                        teacherOptions={teachers}
+                                                        courseOptions={profile?.entitlements
+                                                            .filter(
+                                                                (ent) =>
+                                                                    ent.id === student.entitlementId ||
+                                                                    (ent.status === 'ACTIVE' &&
+                                                                        ent.remaining > 0 &&
+                                                                        new Date(ent.expiresAt) > new Date()),
+                                                            )
+                                                            .map((ent) => ({
+                                                                id: ent.id,
+                                                                course: ent.course,
+                                                                level: courses.find((course) => course.id === ent.courseId)?.level,
+                                                            }))}
+                                                        busy={busy}
+                                                        onBusyChange={setBusy}
+                                                        onNotify={notify}
+                                                        onMoved={(moved) => updateIndividualBooking(student.bookingId, moved)}
+                                                        onCancelled={() => updateIndividualBooking(student.bookingId)}
+                                                    />
+                                                )}
+                                            </li>
+                                        )
+                                    })}
+                                </ul>
+                            ) : (
+                                <p className="muted">Aucun étudiant inscrit à cette séance.</p>
+                            )}
+                            {bookingError && <Toast message={bookingError} variant="error" />}
+                        </>
                     )}
-                    {bookingError && <Toast message={bookingError} variant="error" />}
                     {slotError && (
                         <p className="error" role="alert">
                             {slotError}
